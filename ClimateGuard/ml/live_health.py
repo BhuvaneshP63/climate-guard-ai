@@ -12,6 +12,7 @@ import requests
 
 FEED = "https://sachet.ndma.gov.in/cap_public_website/rss/rss_india.xml"
 HEALTH = re.compile(r"outbreak|epidemic|pandemic|containment|cholera|dengue|measles|nipah|influenza|covid|public health|chickenpox", re.I)
+FLOOD_EVENT = re.compile(r"\bflood(?:ing|s)?\b|inundation|waterlogging", re.I)
 _lock = Lock()
 _cache = None
 _until = 0
@@ -85,7 +86,8 @@ def read_alert(url):
         return retired, notices
     for info in doc.findall("info"):
         event = info.findtext("event","")
-        if not HEALTH.search(event):
+        kind = "health" if HEALTH.search(event) else "flood" if FLOOD_EVENT.search(event) else None
+        if not kind:
             continue
         start = info.findtext("effective") or doc.findtext("sent")
         end = info.findtext("expires")
@@ -104,7 +106,7 @@ def read_alert(url):
                     polygons.append([ring])
             geometry = dict(type="MultiPolygon",coordinates=polygons) if polygons else None
             label = area.findtext("areaDesc","").strip()
-            notices.append(dict(identifier=doc.findtext("identifier"), kind="health",
+            notices.append(dict(identifier=doc.findtext("identifier"), kind=kind, issuedAt=doc.findtext("sent") or start,
                                 title=info.findtext("headline") or event, district=label,
                                 geometry=geometry, source=url, startsAt=start, expiresAt=end,
                                 **{"from":timestamp(start).date().isoformat(),
@@ -126,7 +128,7 @@ def refresh():
             links = []
             for item in feed.findall("./channel/item"):
                 summary = " ".join(item.findtext(k,"") for k in ("title","description","category"))
-                if HEALTH.search(summary) or re.search(r"cancel|update", item.findtext("title",""), re.I):
+                if HEALTH.search(summary) or FLOOD_EVENT.search(summary) or re.search(r"cancel|update", item.findtext("title",""), re.I):
                     links.append(urljoin(FEED,item.findtext("link","")))
             links = list(dict.fromkeys(links))
             if len(links)>80:

@@ -63,3 +63,13 @@ class LiveHealthTest(unittest.TestCase):
         matches = route_notices(line, ["Test district"], date(2026,12,3), snapshot)
         self.assertEqual([item["kind"] for item in matches], ["containment","district"])
         self.assertEqual(route_notices(line, [], date(2026,12,4), snapshot), [])
+
+    def test_flood_evidence_matches_only_intersecting_route(self):
+        cap = fromstring('<alert><status>Actual</status><scope>Public</scope><msgType>Alert</msgType><identifier>fixture</identifier><sent>2020-01-01T00:00:00Z</sent><info><event>Flash flood</event><expires>2099-01-01T00:00:00Z</expires><area><areaDesc>Test area</areaDesc><polygon>11,77 11,78 12,78 12,77 11,77</polygon></area></info></alert>')
+        with patch.object(live_health, "xml", return_value=cap):
+            _, notices = live_health.read_alert("https://sachet.ndma.gov.in/example")
+        snapshot = {"notices":notices}
+        match = route_notices([[76,11.5],[79,11.5]], [], snapshot=snapshot)
+        self.assertEqual(match[0]["kind"], "flood")
+        self.assertEqual(match[0]["issuedAt"], "2020-01-01T00:00:00Z")
+        self.assertEqual(route_notices([[76,10],[79,10]], [], snapshot=snapshot), [])

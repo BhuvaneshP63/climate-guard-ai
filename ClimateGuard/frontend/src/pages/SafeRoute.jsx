@@ -554,7 +554,7 @@ export default function SafeRoute() {
 
             <header className="route-hero">
                 <div><h1>Plan your route</h1>
-                    <p>Compare driving routes using rainfall and heat forecasts along the way.</p>
+                    <p>Compare travel time, official advisories and weather along each route.</p>
                 </div>
                 <TerrainScene />
             </header>
@@ -1167,7 +1167,7 @@ export default function SafeRoute() {
                                 </article>
                             ))}
                             {!selectedRoute.healthAlerts?.some(alert => alert.kind === "containment") &&
-                                <p>Local containment-zone coverage is incomplete. Infection risk cannot be estimated from these records.</p>}
+                                <p>Containment status unknown. Local orders may be missing, including in districts along the route.</p>}
                         </section>
                         <section className="flood-outlook" aria-label="Flood forecast">
                             <h3>Three-day flood outlook <span>{selectedRoute.floodRisk || "Unknown"}</span></h3>
@@ -1175,6 +1175,11 @@ export default function SafeRoute() {
                                 const readings = (selectedRoute.riskPoints || []).map(point => point[key]).filter(Number.isFinite);
                                 return <div key={key}><dt>{label}</dt><dd>{readings.length ? Math.max(...readings) + " " + unit : "Unavailable"}</dd></div>;
                             })}</dl>
+                            {(selectedRoute.floodNotices || []).map(notice => <p key={notice.source + notice.title + notice.district}>
+                                <a href={notice.source} target="_blank" rel="noreferrer">{notice.title}</a> · {notice.district}<br/>
+                                Issued {notice.issuedAt || notice.from} · Valid through {notice.expiresAt || notice.through}
+                            </p>)}
+                            {!selectedRoute.floodNotices?.length && <p>Local flood evidence: no matching official report available. Road closure status unknown.</p>}
                             <small>Forecast across sampled checkpoints. Road flooding has not been verified.</small>
                         </section>
 
@@ -1223,116 +1228,22 @@ export default function SafeRoute() {
                     </div>
 
 
-                    <div
-                        style={{
-                            display:
-                                "grid",
-                            gridTemplateColumns:
-                                "repeat(auto-fit, minmax(220px, 1fr))",
-                            gap:
-                                "14px"
-                        }}
-                    >
-
-                        {routes.map(
-                            (route) => {
-
-                                const isSelected =
-                                    selectedRoute?.routeNumber ===
-                                    route?.routeNumber;
-
-
-                                return (
-
-                                    <button
-                                        key={
-                                            route.routeNumber
-                                        }
-                                        type="button"
-                                        aria-pressed={isSelected}
-                                        onClick={() =>
-                                            setSelectedRoute(
-                                                route
-                                            )
-                                        }
-                                        style={{
-                                            textAlign:
-                                                "left",
-                                            padding:
-                                                "18px",
-                                            borderRadius:
-                                                "14px",
-                                            border:
-                                                isSelected
-                                                    ? "2px solid #22c55e"
-                                                    : "1px solid rgba(148,163,184,.2)",
-                                            background:
-                                                "rgba(15,23,42,.5)",
-                                            color:
-                                                "inherit",
-                                            cursor:
-                                                "pointer"
-                                        }}
-                                    >
-
-                                        <span className="card-label">
-                                            ROUTE{" "}
-                                            {
-                                                route.routeNumber
-                                            }
-                                        </span>
-
-
-                                        <h3>
-                                            {routeData.hasRecommendation !== false && route.routeNumber === routeData.safestRoute.routeNumber
-                                                ? "Recommended"
-                                                : "Alternative"}
-                                        </h3>
-
-
-                                        <p>{compareHealth(route, routes)}</p>
-                                        <p>
-                                            {Number(
-                                                route.distanceKm ||
-                                                0
-                                            ).toFixed(1)}{" "}
-                                            km
-                                        </p>
-
-
-                                        <p>
-                                            {Math.floor(
-                                                Number(
-                                                    route.durationMinutes ||
-                                                    0
-                                                ) / 60
-                                            )}
-                                            h{" "}
-                                            {Math.round(
-                                                Number(
-                                                    route.durationMinutes ||
-                                                    0
-                                                ) % 60
-                                            )}
-                                            m
-                                        </p>
-
-
-                                        <p>
-                                            Risk:{" "}
-                                            {
-                                                route.riskLevel
-                                            }
-                                        </p>
-
-                                    </button>
-
-                                );
-                            }
-                        )}
-
+                    <div style={{overflowX:"auto"}}>
+                        <table className="journey-comparison">
+                            <thead><tr>{["Route", "Travel time", "Listed containment zones", "District advisories", "Flood outlook"].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
+                            <tbody>{routes.map(route => {
+                                const districts = [...new Set((route.healthAlerts || []).filter(a => a.kind === "district").map(a => a.district))];
+                                return <tr key={route.routeNumber}>
+                                    <th scope="row"><button type="button" aria-pressed={selectedRoute?.routeNumber === route.routeNumber}
+                                        onClick={() => setSelectedRoute(route)}>Route {route.routeNumber}</button></th>
+                                    <td>{Math.round(route.durationMinutes)} min · {route.distanceKm} km</td>
+                                    <td>{compareHealth(route, routes)}</td>
+                                    <td>{districts.length ? districts.join(", ") : "None matched in checked records"}</td>
+                                    <td>{route.floodRisk || "Unknown"}</td>
+                                </tr>;
+                            })}</tbody>
+                        </table>
                     </div>
-
                 </section>
 
             )}

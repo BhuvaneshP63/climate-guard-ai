@@ -37,8 +37,17 @@ export default function VoiceGuidance({route, onPosition}) {
         setMessage("Approximate device position (±" + Math.ceil(coords.accuracy) + " m). Turn guidance is paused while the device refines its reading.");
         return;
       }
+      const progress = routeProgress(path, coords);
+      if (progress.offset > Math.max(55, coords.accuracy)) {
+        const away = "You are away from the selected route. Check the map.";
+        setMessage(away);
+        if (lastBucket !== "away") speak(away);
+        lastBucket = "away";
+        return;
+      }
+      if (lastBucket === "away") lastBucket = null;
       if (!steps?.length) {
-        const {offset, remaining} = routeProgress(path, coords);
+        const {offset, remaining} = progress;
         const offRoute = offset > Math.max(55,coords.accuracy);
         const arrived = !offRoute && remaining < 25 && offset < 25;
         const text = offRoute ? "You are away from the selected route. Check the map." : arrived ?

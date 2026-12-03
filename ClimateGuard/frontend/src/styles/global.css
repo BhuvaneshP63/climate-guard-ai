@@ -4262,4 +4262,7 @@ img {
     width: 115px;
     height: 115px;
   }
-}
+}.journey-comparison { width: 100%; border-collapse: collapse; }
+.journey-comparison th, .journey-comparison td { text-align: left; padding: .8rem; border-bottom: 1px solid #506774; }
+.journey-comparison button { font: inherit; padding: .55rem .8rem; color: inherit; background: transparent; border: 1px solid #648b87; border-radius: .5rem; cursor: pointer; }
+.journey-comparison button[aria-pressed="true"] { background: #b2efcf; color: #0c2925; }

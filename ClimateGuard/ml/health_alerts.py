@@ -60,13 +60,13 @@ def route_notices(line, names, today=None, snapshot=None):
                 continue
             start, end = (date.fromisoformat(alert[k]) for k in ("from", "through"))
             kind = alert["kind"]
-            if kind not in ("containment", "district", "historical", "health") or (kind != "health" and today < start):
+            if kind not in ("containment", "district", "historical", "health", "flood") or (kind not in ("health", "flood") and today < start):
                 continue
-            if kind == "health":
+            if kind in ("health", "flood"):
                 now = datetime.now(timezone.utc)
                 if not datetime.fromisoformat(alert["startsAt"]) <= now <= datetime.fromisoformat(alert["expiresAt"]):
                     continue
-            if kind not in ("historical", "health") and today > end:
+            if kind not in ("historical", "health", "flood") and today > end:
                 continue
             geometry = alert.get("geometry")
             if geometry:
@@ -80,8 +80,8 @@ def route_notices(line, names, today=None, snapshot=None):
             elif kind == "containment" or alert["district"].casefold() not in labels:
                 continue
             notice = {k: alert[k] for k in ("kind","title","district","from","through","source")}
-            if kind == "health":
-                notice.update(startsAt=alert["startsAt"], expiresAt=alert["expiresAt"])
+            if kind in ("health", "flood"):
+                notice.update(issuedAt=alert.get("issuedAt", alert["startsAt"]), startsAt=alert["startsAt"], expiresAt=alert["expiresAt"])
             if kind == "containment":
                 notice["geometry"] = geometry
             matches.append(notice)
