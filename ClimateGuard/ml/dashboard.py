@@ -508,6 +508,32 @@ def get_weather_data(latitude, longitude, location_name):
         return None
 
 
+def backup_weather(latitude, longitude, location):
+    from datetime import datetime, timezone
+    try:
+        response = requests.get(
+            "https://api.met.no/weatherapi/locationforecast/2.0/compact",
+            params={"lat":round(latitude, 4), "lon":round(longitude, 4)},
+            headers={"User-Agent":"ClimateGuard/1.0 (https://github.com/BhuvaneshP63/climate-guard-ai)"},
+            timeout=10)
+        response.raise_for_status()
+        now = datetime.now(timezone.utc)
+        def age(row):
+            return abs((datetime.fromisoformat(row["time"].replace("Z", "+00:00")) - now).total_seconds())
+        row = min(response.json()["properties"]["timeseries"], key=age)
+        if age(row) > 3600:
+            return None
+        instant = row["data"]["instant"]["details"]
+        period = row["data"].get("next_1_hours", {})
+        return dict(location=location, latitude=latitude, longitude=longitude,
+                    source="MET Norway", validAt=row["time"], temperature=instant["air_temperature"],
+                    humidity=instant["relative_humidity"], windSpeed=round(3.6 * instant["wind_speed"], 1),
+                    rainfall=period.get("details", {}).get("precipitation_amount"), feelsLike=None,
+                    condition=period.get("summary", {}).get("symbol_code", "").split("_")[0].capitalize())
+    except (requests.RequestException, ValueError, KeyError, TypeError):
+        return None
+
+
 @dashboard.route("/api/weather/current", methods=["GET"])
 @dashboard.route("/weather/current", methods=["GET"])
 def current_weather():
@@ -524,15 +550,15 @@ def current_weather():
     # If coordinates are provided
     # --------------------------------------------------------
 
-    if latitude is not None and longitude is not None:
+    if latitude is not None or longitude is not None:
 
         try:
 
             latitude = float(latitude)
             longitude = float(longitude)
-
-        except ValueError:
-
+            if not (-90 <= latitude <= 90 and -180 <= longitude <= 180):
+                raise ValueError("Out of bounds")
+        except (ValueError, TypeError):
             return jsonify({
                 "error": "Invalid latitude or longitude."
             }), 400

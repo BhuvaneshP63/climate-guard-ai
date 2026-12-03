@@ -267,7 +267,7 @@ export default function RiskPrediction() {
                             marginBottom: "5px"
                         }}
                     >
-                        AI FORECAST
+                        DEVELOPMENT ESTIMATE
                     </div>
 
                     <h1
@@ -287,7 +287,7 @@ export default function RiskPrediction() {
                             fontSize: "13px"
                         }}
                     >
-                        Climate risk analysis for{" "}
+                        Illustrative risk estimate for{" "}
                         <strong>
                             {risk?.displayName ||
                                 location}

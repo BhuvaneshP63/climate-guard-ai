@@ -13,6 +13,7 @@ export default function useWeather(
 
     useEffect(() => {
 
+        let current = true;
         async function fetchWeather() {
 
             try {
@@ -27,9 +28,10 @@ export default function useWeather(
                         locationName
                     );
 
-                setWeather(data);
+                if (current) setWeather(data);
 
             } catch (err) {
+                if (!current) return;
 
                 console.error(
                     "Weather error:",
@@ -45,12 +47,13 @@ export default function useWeather(
 
             } finally {
 
-                setLoading(false);
+                if (current) setLoading(false);
 
             }
         }
 
         fetchWeather();
+        return () => { current = false; };
 
     }, [
         latitude,

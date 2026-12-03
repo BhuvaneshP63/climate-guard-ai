@@ -165,6 +165,7 @@ function Weather() {
 
                     {/* MAIN WEATHER CARD */}
 
+                    {weather.source === "MET Norway" && <p>Hourly forecast from <a href="https://www.met.no/en">MET Norway</a> (CC BY 4.0) · {new Date(weather.validAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })} IST. Rainfall covers the next hour.</p>}
                     <div className="weather-main-card">
 
                         {/* TEMPERATURE */}
@@ -283,7 +284,7 @@ function Weather() {
                                 </span>
 
                                 <strong>
-                                    {weather.rainfall} mm
+                                    {weather.rainfall == null ? "Unavailable" : weather.rainfall + " mm"}
                                 </strong>
 
                             </div>
@@ -308,7 +309,7 @@ function Weather() {
                                 </span>
 
                                 <strong>
-                                    {weather.feelsLike}°C
+                                    {weather.feelsLike == null ? "Unavailable" : weather.feelsLike + "°C"}
                                 </strong>
 
                             </div>
@@ -356,7 +357,7 @@ function Weather() {
                             , and rainfall of{" "}
 
                             <strong>
-                                {weather.rainfall} mm
+                                {weather.rainfall == null ? "Unavailable" : weather.rainfall + " mm"}
                             </strong>.
 
                         </p>

@@ -93,7 +93,7 @@ export default function MapExtras({route,previewPath,view,setView}) {
     setTimeout(()=>URL.revokeObjectURL(url),1000);
   }
   return <section aria-label="Additional map views"><div className="travel-modes">
-    {["Road map","Traffic","Public transit","Satellite","Street View","Place reviews"].map(v=><button type="button" aria-pressed={view===v} key={v} onClick={()=>setView(v)}>{v}</button>)}
+    {["Road map","Traffic","Public transit","Satellite","Street View","Place reviews"].map(v=><button type="button" disabled={v !== "Road map" && !key} title={v !== "Road map" && !key ? "Google Maps is unavailable on this installation" : undefined} aria-pressed={view===v} key={v} onClick={()=>setView(v)}>{v}</button>)}
     <button type="button" disabled={!route} onClick={save}>Download offline route map</button></div>
     </section>;
 }
