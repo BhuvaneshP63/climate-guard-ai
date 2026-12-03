@@ -97,3 +97,7 @@ npm.cmd --prefix ClimateGuard/frontend run build
 ```
 
 With the launcher running, open the example journey above to check live provider access. Automated tests use fixtures for provider behaviour, so a passing test suite and a live routing check answer different questions.
+
+## Host on Render
+
+In Render, create a Blueprint from this repository and choose the free service in `render.yaml`. The Docker build bundles the React interface with the Flask service. Render supplies the HTTPS address and port. For the motorcycle backup, set `CLIMATEGUARD_STADIA_API_KEY` as a secret in the service environment and redeploy. The default public build uses OpenStreetMap. Open `/route` on the deployed address to test location permission and navigation on a phone.

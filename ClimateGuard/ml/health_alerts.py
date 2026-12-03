@@ -53,8 +53,8 @@ def route_notices(line, names, today=None, snapshot=None):
     snapshot = read_snapshot() if snapshot is None else snapshot
     matches = []
     labels = {part.strip().casefold() for name in names for part in name.split(",")}
-    try:
-        for alert in snapshot["notices"]:
+    for alert in snapshot["notices"]:
+        try:
             url = urlparse(alert["source"])
             if url.scheme != "https" or not (url.hostname or "").endswith((".gov.in", ".nic.in")):
                 continue
@@ -85,6 +85,6 @@ def route_notices(line, names, today=None, snapshot=None):
             if kind == "containment":
                 notice["geometry"] = geometry
             matches.append(notice)
-    except (OSError, ValueError, KeyError, TypeError, IndexError):
-        return []
+        except (ValueError, KeyError, TypeError, IndexError, AttributeError):
+            continue
     return matches

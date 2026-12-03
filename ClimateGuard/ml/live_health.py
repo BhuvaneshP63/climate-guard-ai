@@ -2,6 +2,7 @@
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 import re
+from html.parser import HTMLParser
 from threading import Lock
 from time import monotonic
 from urllib.parse import urljoin, urlsplit
@@ -16,12 +17,47 @@ _cache = None
 _until = 0
 
 
+class SachetFeedPage(HTMLParser):
+    """Read the official feed's HTML representation when RSS is rendered upstream."""
+    def __init__(self):
+        super().__init__()
+        self.channel = ET.Element("channel")
+        self.title = None
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "a":
+            href = urljoin(FEED, dict(attrs).get("href") or "")
+            parsed = urlsplit(href)
+            if (parsed.scheme == "https" and parsed.hostname == "sachet.ndma.gov.in"
+                    and parsed.path == "/cap_public_website/FetchXMLFile" and parsed.query.startswith("identifier=")):
+                item = ET.SubElement(self.channel, "item")
+                ET.SubElement(item, "link").text = href
+                self.title = ET.SubElement(item, "title")
+                self.title.text = ""
+
+    def handle_data(self, data):
+        if self.title is not None:
+            self.title.text += data
+
+    def handle_endtag(self, tag):
+        if tag == "a":
+            self.title = None
+
+
 def xml(url):
     if urlsplit(url).hostname != "sachet.ndma.gov.in" or urlsplit(url).scheme != "https":
         raise ValueError("Unexpected alert host")
-    response = requests.get(url, timeout=5, allow_redirects=False)
+    response = requests.get(url, timeout=12, allow_redirects=False)
     if response.status_code != 200:
         raise ValueError("Source unavailable")
+    if url == FEED and response.content.lstrip().lower().startswith((b"<html", b"<!doctype html")):
+        page = SachetFeedPage()
+        page.feed(response.text)
+        if not len(page.channel):
+            raise ValueError("Unrecognized or empty alert listing")
+        root = ET.Element("rss")
+        root.append(page.channel)
+        return root
     root = ET.fromstring(response.content)
     for node in root.iter():
         node.tag = node.tag.split("}")[-1]

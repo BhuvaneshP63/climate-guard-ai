@@ -40,3 +40,26 @@ class LiveHealthTest(unittest.TestCase):
     def test_unavailable(self):
         with patch.object(live_health, "xml", side_effect=ValueError("offline")):
             self.assertEqual(live_health.refresh()["status"], "unavailable")
+
+    def test_official_html_listing(self):
+        html = '<html><a href="/cap_public_website/FetchXMLFile?identifier=123">Dengue outbreak</a></html>'
+        with patch.object(live_health.requests, "get") as get:
+            get.return_value.status_code = 200
+            get.return_value.content = html.encode()
+            get.return_value.text = html
+            item = live_health.xml(live_health.FEED).find("./channel/item")
+        self.assertEqual(item.findtext("title"), "Dengue outbreak")
+        self.assertTrue(item.findtext("link").startswith("https://sachet.ndma.gov.in/"))
+
+    def test_crossings_and_advisories_survive_bad_record(self):
+        from datetime import date
+        record = dict(title="Test notice", district="Test district", source="https://sachet.ndma.gov.in/",
+                      through="2026-12-03", **{"from":"2026-12-02"})
+        zone = dict(record, kind="containment", geometry={"type":"Polygon",
+                    "coordinates":[[[77,11],[78,11],[78,12],[77,12],[77,11]]]})
+        district = dict(record, kind="district")
+        snapshot = {"notices":[zone, {}, district]}
+        line = [[76,11.5],[79,11.5]]
+        matches = route_notices(line, ["Test district"], date(2026,12,3), snapshot)
+        self.assertEqual([item["kind"] for item in matches], ["containment","district"])
+        self.assertEqual(route_notices(line, [], date(2026,12,4), snapshot), [])

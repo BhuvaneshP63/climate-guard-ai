@@ -1,0 +1,13 @@
+**
+!ClimateGuard/
+!ClimateGuard/frontend/
+!ClimateGuard/frontend/package*.json
+!ClimateGuard/frontend/index.html
+!ClimateGuard/frontend/vite.config.js
+!ClimateGuard/frontend/src/
+!ClimateGuard/frontend/src/**
+!ClimateGuard/ml/
+!ClimateGuard/ml/*.py
+!ClimateGuard/ml/*.json
+!ClimateGuard/ml/*.gz
+!ClimateGuard/ml/requirements.txt
