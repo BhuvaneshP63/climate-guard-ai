@@ -1,0 +1,30 @@
+.location-atlas {overflow:hidden; padding:0; margin:16px 0}
+.place-picker {padding:18px; display:grid; gap:12px; background:#f1f8f6; color:#193c35; border-radius:14px}
+.place-heading,.place-picker form,.place-picker li button {display:flex; align-items:center; gap:10px}
+.place-heading small,.place-heading strong {display:block}
+.place-heading small {color:#46695e; margin-bottom:3px}
+.place-picker form {padding:5px 5px 5px 12px; background:white; border:1px solid #9cbcaf; border-radius:10px}
+.place-picker form:focus-within {outline:2px solid #167461}
+.place-picker input {min-width:0; flex:1; font:inherit; border:0; color:#17372e; background:white}
+.place-picker button {font:inherit; cursor:pointer}
+.place-picker form button {background:#135e50; border:0; color:white; border-radius:6px; padding:8px 15px}
+.place-picker ul {padding:0; margin:0; list-style:none; max-height:220px; overflow:auto}
+.place-picker li button {background:white; color:#17372e; border:0; border-bottom:1px solid #dae6df; padding:12px; text-align:left; width:100%}
+.place-picker li button:hover,.place-picker li button:focus-visible {background:#dceee7}
+.place-picker [role=status]:empty {display:none}
+.place-map {height:clamp(230px,36vh,380px); width:100%; z-index:0; background:#e3ebe8}
+.location-atlas footer {padding:8px 16px; font-size:.8rem; font-variant-numeric:tabular-nums}
+button.location-display {font:inherit; color:inherit; cursor:pointer}
+.portal-heading {display:flex; align-items:center; justify-content:space-between; gap:20px; flex-wrap:wrap; padding:24px clamp(18px,4vw,48px); border-radius:18px; background:#103d35; color:#fff}
+.portal-heading h1 {margin:0; font-size:clamp(1.65rem,4vw,2.5rem); letter-spacing:-.04em}
+.portal-heading p {margin:.5rem 0 0; color:#d3e9e1}
+.portal-route {display:inline-flex; align-items:center; gap:8px; padding:11px 16px; border:0; border-radius:8px; background:#daf2df; color:#123d32; font:inherit; font-weight:650; cursor:pointer}
+.portal-route:focus-visible {outline:3px solid white; outline-offset:3px}
+.portal-section-title {margin:1.4rem 0 .8rem; font-size:1.25rem}
+@media(min-width:880px){.dashboard-page .location-atlas {display:grid;grid-template-columns:minmax(240px,1fr) 2fr}.dashboard-page .location-atlas .place-picker {align-content:start; border-radius:0; padding:24px}.dashboard-page .location-atlas footer {grid-column:1/-1}}
+.tn-place input {width:100%;box-sizing:border-box;padding:14px 14px 14px 42px;border-radius:12px;border:1px solid #869990;background:#fff;color:#173c35;font:inherit}
+.tn-place input:focus {outline:2px solid #35846e}
+.tn-options {position:relative;max-height:230px;overflow:auto;background:#fff;color:#173c35;border:1px solid #a7bfb4;border-radius:9px;margin-top:4px}
+.tn-options button {display:block;width:100%;border:0;border-bottom:1px solid #e4ebe6;text-align:left;padding:10px 14px;background:white;color:inherit;cursor:pointer}
+.tn-options button:hover,.tn-options button[aria-selected=true] {background:#dcf0e5}
+.tn-options small:not(:empty){display:block;padding:9px 12px}

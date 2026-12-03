@@ -1,0 +1,339 @@
+"""Forecast-based city assessment and driving-route comparison."""
+from concurrent.futures import ThreadPoolExecutor
+from math import isfinite
+
+from flask import Flask, jsonify, request
+import os
+import json
+import requests
+
+from dashboard import dashboard
+from live_health import refresh as refresh_live_health
+from health_alerts import route_notices, read_snapshot
+from places import place_directory
+
+app = Flask(__name__)
+app.register_blueprint(dashboard)
+app.register_blueprint(place_directory)
+WEATHER = "https://api.open-meteo.com/v1/forecast"
+FLOOD = "https://flood-api.open-meteo.com/v1/flood"
+GEOCODE = "https://geocoding-api.open-meteo.com/v1/search"
+ROUTER = "https://router.project-osrm.org/route/v1/driving"
+LEVELS = ["LOW", "MODERATE", "HIGH", "CRITICAL"]
+SCORES = [20, 50, 75, 100]
+
+
+class AssessmentError(Exception):
+    def __init__(self, message, status=502):
+        super().__init__(message)
+        self.status = status
+
+
+@app.errorhandler(AssessmentError)
+def handle_error(error):
+    return jsonify(error=str(error)), error.status
+
+
+def fetch(url, params, timeout=10, headers=None):
+    try:
+        response = requests.get(url, params=params, timeout=timeout, headers=headers)
+        response.raise_for_status()
+        data = response.json()
+        if isinstance(data, dict):
+            return data
+    except (requests.RequestException, ValueError) as error:
+        raise AssessmentError("Forecast or routing provider unavailable") from error
+    raise AssessmentError("Invalid provider response")
+
+
+def place(parameter):
+    name = request.args.get(parameter, "").strip()
+    if not 1 <= len(name) <= 200:
+        raise AssessmentError(f"Provide a {parameter} name of 1–200 characters", 400)
+    return name
+
+
+def geocode(name):
+    matches = fetch(GEOCODE, {"name": name, "count": 1, "format": "json"}).get("results")
+    if not matches:
+        raise AssessmentError(f"Location not found: {name}", 404)
+    return matches[0]["latitude"], matches[0]["longitude"]
+
+
+def peak(data, key):
+    daily = data.get("daily")
+    values = daily.get(key) if isinstance(daily, dict) else None
+    if isinstance(values, list):
+        return max((v for v in values if type(v) in (float, int) and isfinite(v)), default=None)
+
+
+def assess_risk_from_coordinates(latitude, longitude):
+    params = dict(latitude=latitude, longitude=longitude, forecast_days=3)
+    weather = fetch(WEATHER, dict(params, timezone="auto",
+                    daily="apparent_temperature_max,precipitation_sum"))
+    temp = peak(weather, "apparent_temperature_max")
+    rain = peak(weather, "precipitation_sum")
+    if temp is None or rain is None:
+        raise AssessmentError("Incomplete weather forecast")
+    try:
+        river = peak(fetch(FLOOD, dict(params, daily="river_discharge")), "river_discharge")
+    except AssessmentError:
+        river = None
+    heat = sum(temp >= threshold for threshold in (30, 35, 40))
+    flood = sum(rain >= threshold for threshold in (10, 25, 50))
+    if river is not None and river > 250:
+        flood = max(flood, 3 if river > 500 else 2)
+    return dict(latitude=round(latitude, 6), longitude=round(longitude, 6),
+                maxTemperature=round(temp, 2), maxRainfall=round(rain, 2),
+                riverDischarge=round(river, 2) if river is not None else None,
+                heatRisk=LEVELS[heat], floodRisk=LEVELS[flood],
+                climateScore=round(0.6 * SCORES[flood] + 0.4 * SCORES[heat], 2))
+
+
+@app.get("/predict")
+def predict():
+    city = place("city")
+    return jsonify(city=city, **assess_risk_from_coordinates(*geocode(city)))
+
+
+def sample_route_points(coordinates):
+    if len(coordinates) <= 5:
+        return coordinates
+    return [coordinates[round(i * (len(coordinates) - 1) / 4)] for i in range(5)]
+
+
+def analyze_route(route, number, assessments):
+    geometry = route.get("geometry") or {}
+    samples = sample_route_points(geometry.get("coordinates", []))
+    points = []
+    for lon, lat in samples:
+        point = assessments[lat, lon]
+        if point is not None:
+            points.append(point)
+    complete = bool(points) and len(points) == len(samples)
+    score = round(sum(p["climateScore"] for p in points) / len(points), 2) if complete else None
+    level = LEVELS[sum(score >= threshold for threshold in (40, 60, 75))] if complete else "UNKNOWN"
+    steps = []
+    for leg in route.get("legs", []):
+        for step in leg.get("steps", []):
+            maneuver = step.get("maneuver") or {}
+            location = maneuver.get("location")
+            if isinstance(location, list) and len(location) == 2:
+                steps.append(dict(point=location, type=maneuver.get("type", "continue"),
+                                  modifier=maneuver.get("modifier", ""), road=step.get("name", ""),
+                                  exit=maneuver.get("exit"), instruction=step.get("instruction")))
+    return dict(routeNumber=number, steps=steps, distanceKm=round(route["distance"] / 1000, 2),
+                durationMinutes=round(route["duration"] / 60, 1), climateScore=score,
+                riskLevel=level, riskScore=None, riskPoints=points, geometry=geometry,
+                sampledCheckpoints=len(samples), assessedCheckpoints=len(points),
+                heatRisk=max((p["heatRisk"] for p in points), key=LEVELS.index) if complete else "UNKNOWN",
+                floodRisk=max((p["floodRisk"] for p in points), key=LEVELS.index) if complete else "UNKNOWN")
+
+
+def normalized(value, values):
+    span = max(values) - min(values)
+    return (value - min(values)) * 100 / span if span else 0
+
+
+def route_point(name, parameter):
+    raw = request.args.get(parameter)
+    if not raw:
+        return geocode(name)
+    try:
+        lat, lon = map(float, raw.split(","))
+        if -90 <= lat <= 90 and -180 <= lon <= 180:
+            return lat, lon
+    except ValueError:
+        pass
+    raise AssessmentError("Invalid route coordinates", 400)
+
+
+@app.get("/api/forecast-alerts")
+def forecast_alerts():
+    if not request.args.get("point"):
+        raise AssessmentError("Provide location coordinates", 400)
+    assessment = assess_risk_from_coordinates(*route_point("", "point"))
+    alerts = [{"hazard": hazard, "level": assessment[key]}
+              for hazard, key in [("Heat", "heatRisk"), ("Flood", "floodRisk")]
+              if assessment[key] != "LOW"]
+    return jsonify(alerts=alerts)
+
+
+@app.get("/safe-route")
+def safe_route():
+    start, destination = place("start"), place("destination")
+    lat1, lon1 = route_point(start, "startPoint")
+    lat2, lon2 = route_point(destination, "destinationPoint")
+    raw = request.args.get("stops", "")
+    stops = raw.split(";") if raw else []
+    if len(stops) > 8:
+        raise AssessmentError("Use at most eight intermediate stops", 400)
+    points = [(lat1, lon1)]
+    for stop in stops:
+        try:
+            lat, lon = map(float, stop.split(","))
+            if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+                raise ValueError()
+        except ValueError:
+            raise AssessmentError("Invalid stop coordinates", 400)
+        points.append((lat, lon))
+    points.append((lat2, lon2))
+    coordinates = ";".join(f"{lon},{lat}" for lat, lon in points)
+    options = dict(alternatives="false" if stops else "true", overview="full", steps="true", geometries="geojson")
+    mode = request.args.get("mode", "car")
+    if mode not in ("car", "motorcycle", "bicycle", "pedestrian"):
+        raise AssessmentError("Unknown travel mode", 400)
+    if mode == "car":
+        data = car_directions(coordinates, options)
+    else:
+        query = dict(locations=[dict(lat=lat, lon=lon) for lat, lon in points],
+                     costing=mode, directions_type="instructions", format="osrm", shape_format="geojson", alternates=0 if stops else 2)
+        endpoint = os.getenv("CLIMATEGUARD_VALHALLA_URL", "https://valhalla1.openstreetmap.de/route")
+        if mode == "motorcycle":
+            data = motorcycle_directions(endpoint, query)
+        else:
+            try:
+                data = fetch(endpoint, {"json": json.dumps(query)}, 10)
+            except AssessmentError:
+                service, vehicle = {"bicycle": ("bike", "cycling"), "pedestrian": ("foot", "walking")}[mode]
+                try:
+                    data = fetch(f"https://routing.openstreetmap.de/routed-{service}/route/v1/{vehicle}/{coordinates}", options, 10)
+                except AssessmentError as fallback_error:
+                    raise AssessmentError(f"{vehicle.capitalize()} directions are temporarily unavailable. Retry Show Route.", 503) from fallback_error
+    return score_routes(start, destination, mode, data)
+
+
+def motorcycle_directions(endpoint, query):
+    try:
+        return fetch(endpoint, {"json": json.dumps(query)}, 10, headers={"X-Client-Id": "ClimateGuard"})
+    except AssessmentError:
+        # A single itinerary is cheaper to compute. Preserve all stops and the motorcycle profile.
+        params = {"json": json.dumps({**query, "alternates": 0})}
+        backup = os.getenv("CLIMATEGUARD_MOTORCYCLE_BACKUP_URL")
+        stadia_key = os.getenv("CLIMATEGUARD_STADIA_API_KEY", "").strip()
+        if stadia_key and not backup:
+            return stadia_motorcycle_directions({**query, "alternates": 0}, stadia_key)
+        try:
+            return fetch(backup or endpoint, params, 20)
+        except AssessmentError as error:
+            detail = ("The configured backup also failed." if backup else
+                      "The running server has no Stadia backup key. Set CLIMATEGUARD_STADIA_API_KEY and restart ClimateGuard.")
+            raise AssessmentError(f"Bike directions unavailable. {detail}", 503) from error
+
+
+def stadia_motorcycle_directions(query, key):
+    payload = {"locations": query["locations"], "costing": "motorcycle", "units": "kilometers"}
+    try:
+        response = requests.post("https://api.stadiamaps.com/route/v1", json=payload,
+                                 headers={"Authorization": f"Stadia-Auth {key}"}, timeout=15)
+        messages = {
+            401: "Stadia rejected the backup key. Check the key and restart ClimateGuard.",
+            403: "Stadia denied routing access. Check the property's routing permissions.",
+            429: "Stadia's routing limit was reached. Check the property's usage.",
+        }
+        if response.status_code in messages:
+            raise AssessmentError(messages[response.status_code], 503)
+        if response.status_code == 400:
+            try:
+                detail = response.json().get("error") or response.json().get("message")
+            except (ValueError, AttributeError):
+                detail = None
+            reason = detail.replace(key, "[redacted]")[:200] if isinstance(detail, str) else "Check that each stop is on a routable road."
+            raise AssessmentError(f"Stadia rejected this motorcycle route. {reason}", 400)
+        if not response.ok:
+            raise AssessmentError(f"Stadia returned HTTP {response.status_code} for this bike route.", 502)
+        data = response.json()
+    except requests.RequestException as error:
+        raise AssessmentError("The server could not complete the Stadia bike routing request.", 503) from error
+    try:
+        trip = data["trip"]
+        coordinates, legs = [], []
+        for leg in trip["legs"]:
+            shape = decode_stadia_shape(leg["shape"])
+            steps = [{"instruction": turn["instruction"],
+                      "maneuver": {"location": shape[turn["begin_shape_index"]]}}
+                     for turn in leg.get("maneuvers", [])]
+            coordinates.extend(shape[1:] if coordinates[-1:] == shape[:1] else shape)
+            legs.append({"steps": steps})
+        if len(coordinates) < 2:
+            raise ValueError("Missing route geometry")
+        return {"routes": [{"geometry": {"type": "LineString", "coordinates": coordinates},
+                            "distance": trip["summary"]["length"] * 1000,
+                            "duration": trip["summary"]["time"], "legs": legs}]}
+    except (KeyError, TypeError, IndexError, ValueError) as error:
+        raise AssessmentError("Stadia returned an unreadable bike route.", 502) from error
+
+
+def decode_stadia_shape(encoded):
+    coordinates = []
+    position = [0, 0]
+    cursor = 0
+    while cursor < len(encoded):
+        for axis in range(2):
+            value = shift = 0
+            while True:
+                chunk = ord(encoded[cursor]) - 63
+                cursor += 1
+                if not 0 <= chunk <= 63 or shift > 30:
+                    raise ValueError("Invalid encoded coordinate")
+                value |= (chunk & 31) << shift
+                if chunk < 32:
+                    break
+                shift += 5
+            position[axis] += ~(value >> 1) if value & 1 else value >> 1
+        coordinates.append([position[1] / 1e6, position[0] / 1e6])
+    return coordinates
+
+
+def car_directions(coordinates, options):
+    try:
+        data = fetch(f"{ROUTER}/{coordinates}", options, 10)
+    except AssessmentError:
+        try:
+            data = fetch(f"https://routing.openstreetmap.de/routed-car/route/v1/driving/{coordinates}", options, 12)
+        except AssessmentError as error:
+            raise AssessmentError("Road directions are temporarily unavailable. Try Show Route again.", 503) from error
+    return data
+
+
+def score_routes(start, destination, mode, data):
+    routes = data.get("routes")
+    if not routes:
+        raise AssessmentError(f"No {mode} route found", 404)
+
+    def lookup(coordinate):
+        lat, lon = coordinate
+        try:
+            return assess_risk_from_coordinates(lat, lon)
+        except AssessmentError:
+            return None
+
+    checkpoints = dict.fromkeys(
+        (lat, lon) for route in routes
+        for lon, lat in sample_route_points((route.get("geometry") or {}).get("coordinates", []))
+    )
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        assessments = dict(zip(checkpoints, pool.map(lookup, checkpoints)))
+    results = [analyze_route(route, i, assessments) for i, route in enumerate(routes, 1)]
+    snapshot = read_snapshot()
+    live = refresh_live_health()
+    snapshot = {**snapshot, "notices": snapshot["notices"] + live["notices"]}
+    for result, road in zip(results, routes):
+        result["healthAlerts"] = route_notices(road["geometry"]["coordinates"], (start, destination), snapshot=snapshot)
+    eligible = [r for r in results if r["climateScore"] is not None]
+    distances = [routes[r["routeNumber"] - 1]["distance"] for r in eligible]
+    durations = [routes[r["routeNumber"] - 1]["duration"] for r in eligible]
+    for route, distance, duration in zip(eligible, distances, durations):
+        route["riskScore"] = round(0.7 * route["climateScore"]
+                                   + 0.2 * normalized(distance, distances)
+                                   + 0.1 * normalized(duration, durations), 2)
+    best = min(eligible, key=lambda r: (sum(a["kind"] == "containment" for a in r["healthAlerts"]), r["riskScore"] if r["riskScore"] is not None else float("inf"), r["durationMinutes"]), default=None)
+    message = (f"Route {best['routeNumber']} is suggested by known zone crossings and available climate scores."
+               if best else "Insufficient forecast coverage to recommend a route.")
+    return jsonify(liveHealth={k:live[k] for k in ("status","checkedAt","lastSuccessAt","source")}, healthCheckedAt=snapshot.get("checkedAt"), mode=mode, start=start, destination=destination, routeCount=len(results),
+                   recommendation=message, safestRoute=best, allRoutes=results)
+
+
+if __name__ == "__main__":
+    app.run(port=5000)
+

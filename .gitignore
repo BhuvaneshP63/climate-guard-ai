@@ -1,0 +1,9 @@
+backend/target/ 
+backend/.classpath 
+backend/.project 
+backend/.settings/ 
+
+__pycache__/
+.venv/
+
+ClimateGuard/backend/target/

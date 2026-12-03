@@ -1,0 +1,185 @@
+@media (max-width: 1200px) {
+    :root {
+        --sidebar-width: 72px;
+    }
+}
+
+@media (max-width: 992px) {
+    :root {
+        --sidebar-width: 72px;
+    }
+}
+
+@media (max-width: 768px) {
+    :root {
+        --sidebar-width: 0px;
+        --navbar-height: 64px;
+    }
+
+    body {
+        overflow-x: hidden;
+    }
+}
+
+@media (max-width: 480px) {
+    :root {
+        --space-lg: 18px;
+        --space-xl: 24px;
+        --space-2xl: 32px;
+    }
+}
+
+@media (max-width: 1200px) {
+
+    .top-grid,
+    .middle-grid,
+    .bottom-grid {
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .top-grid .dashboard-card:nth-child(2),
+    .middle-grid .dashboard-card:nth-child(2),
+    .bottom-grid .dashboard-card:nth-child(1) {
+        grid-column: span 2;
+    }
+}
+
+@media (max-width: 768px) {
+
+    .top-grid,
+    .middle-grid,
+    .bottom-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .top-grid .dashboard-card:nth-child(2),
+    .middle-grid .dashboard-card:nth-child(2),
+    .bottom-grid .dashboard-card:nth-child(1) {
+        grid-column: span 1;
+    }
+
+    .dashboard-header {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 16px;
+    }
+    
+    .dashboard-date {
+        align-items: flex-start;
+    }
+
+    .risk-factors {
+        grid-template-columns: 1fr;
+    }
+
+    .sidebar {
+        width: 250px;
+        transform: translateX(-100%);
+        transition: transform var(--transition-normal);
+    }
+
+    .sidebar-open .sidebar {
+        transform: translateX(0);
+    }
+
+    .sidebar-open::after {
+        content: '';
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, .45);
+        z-index: 95;
+    }
+
+    .mobile-menu-btn {
+        display: flex;
+        margin-right: 12px;
+    }
+
+    .top-navbar {
+        padding: 0 var(--space-md);
+    }
+
+    .search-box,
+    .profile-info,
+    .profile > svg {
+        display: none;
+    }
+
+    .page-heading,
+    .route-form {
+        align-items: stretch;
+        grid-template-columns: 1fr;
+        flex-direction: column;
+    }
+
+    .page-heading-badge,
+    .date-filter {
+        align-self: flex-start;
+    }
+
+    .route-form-arrow {
+        display: none;
+    }
+
+    .home-map-layout,
+    .data-grid.two-columns,
+    .weather-segments,
+    .data-grid.three-columns,
+    .safe-route-map-layout {
+        grid-template-columns: 1fr;
+    }
+
+    .safe-route-planner,
+    .safe-route-form {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .safe-route-arrow {
+        display: none;
+    }
+
+    .safe-route-form .route-submit {
+        align-self: flex-start;
+    }
+
+    .safe-route-map {
+        height: 340px;
+    }
+
+    .safe-route-stats {
+        grid-template-columns: 1fr 1fr 1fr;
+    }
+
+    .home-map {
+        height: 320px;
+    }
+
+    .overview-items,
+    .settings-grid,
+    .help-steps,
+    .dashboard-tools-grid,
+    .dashboard-how-to {
+        grid-template-columns: 1fr;
+    }
+
+    .dashboard-section-heading {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .dashboard-section-heading p {
+        max-width: none;
+        text-align: left;
+    }
+
+    .guide-steps {
+        grid-template-columns: 1fr;
+    }
+
+    .settings-note {
+        align-items: flex-start;
+        flex-wrap: wrap;
+    }
+}
+

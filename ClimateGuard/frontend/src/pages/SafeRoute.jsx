@@ -1,0 +1,1386 @@
+import MapExtras, { GooglePanel } from "../components/MapExtras";
+import LocationMap from "../components/LocationMap";
+import VoiceGuidance from "../components/VoiceGuidance";
+import { compareHealth } from "./routeComparison";
+import { useRef } from 'react';
+import TerrainScene from '../components/TerrainScene'
+import { localMatches } from '../services/geocodingApi'
+import { useLocationContext } from "../context/LocationContext";
+import "./TravelModes.css";
+import RoutePlaceInput from "../components/RoutePlaceInput";
+import {
+    useEffect,
+    useMemo,
+    useState
+} from "react";
+
+import {
+    MapContainer,
+    TileLayer,
+    Polyline,
+    GeoJSON,
+    Circle,
+    CircleMarker,
+    Popup,
+    useMap
+} from "react-leaflet";
+
+import {
+    Navigation,
+    MapPin,
+    Search,
+    ShieldCheck,
+    AlertTriangle,
+    Clock,
+    Route as RouteIcon,
+    Ruler,
+    LoaderCircle
+} from "lucide-react";
+
+import "leaflet/dist/leaflet.css";
+
+import { getSafeRoute } from "../services/routeApi";
+
+
+// ============================================================
+// DEFAULT MAP CENTER
+// ============================================================
+
+const DEFAULT_CENTER = [
+    11.0168,
+    76.9558
+];
+
+
+// ============================================================
+// GEOJSON -> LEAFLET
+//
+// Backend:
+// [longitude, latitude]
+//
+// Leaflet:
+// [latitude, longitude]
+// ============================================================
+
+function convertCoordinates(
+    coordinates = []
+) {
+
+    if (!Array.isArray(coordinates)) {
+        return [];
+    }
+
+    return coordinates
+        .filter(
+            (point) =>
+                Array.isArray(point) &&
+                point.length >= 2 &&
+                Number.isFinite(
+                    Number(point[0])
+                ) &&
+                Number.isFinite(
+                    Number(point[1])
+                )
+        )
+        .map(
+            ([longitude, latitude]) => [
+                Number(latitude),
+                Number(longitude)
+            ]
+        );
+}
+
+
+// ============================================================
+// MAP FIT COMPONENT
+// ============================================================
+
+function FitRoute({
+    points
+}) {
+
+    const map = useMap();
+
+
+    useEffect(() => {
+
+        if (
+            !Array.isArray(points) ||
+            points.length < 2
+        ) {
+
+            return;
+        }
+
+
+        map.fitBounds(
+            points,
+            {
+                padding: [
+                    50,
+                    50
+                ],
+                maxZoom: 14
+            }
+        );
+
+    }, [
+        points,
+        map
+    ]);
+
+
+    return null;
+}
+
+
+// ============================================================
+// RISK COLOR
+// ============================================================
+
+function getRiskColor(
+    level
+) {
+
+    const value =
+        String(
+            level || ""
+        ).toLowerCase();
+
+
+    if (
+        value.includes("critical") ||
+        value.includes("high")
+    ) {
+
+        return "#ef4444";
+    }
+
+
+    if (
+        value.includes("moderate") ||
+        value.includes("medium")
+    ) {
+
+        return "#f59e0b";
+    }
+
+
+    if (
+        value.includes("low")
+    ) {
+
+        return "#22c55e";
+    }
+
+
+    return "#22c55e";
+}
+
+
+// ============================================================
+// SAFE ROUTE PAGE
+// ============================================================
+
+export default function SafeRoute() {
+
+    // --------------------------------------------------------
+    const { location: defaultStart } = useLocationContext();
+    const params = new URLSearchParams(window.location.search);
+    const [startPlace, setStartPlace] = useState(params.get("start") ? null : defaultStart);
+    const [stops, setStops] = useState([]);
+    const stopId = useRef(0);
+    const [mapView,setMapView] = useState(import.meta.env.VITE_GOOGLE_MAPS_API_KEY ? "Traffic" : "Road map");
+    const [mode, setMode] = useState("car");
+    const [navPosition, setNavPosition] = useState(null);
+    const [tracking, setTracking] = useState(false);
+    const [pickingDestination, setPickingDestination] = useState(false);
+    const [pickingStart, setPickingStart] = useState(false);
+    const [gpsMessage, setGpsMessage] = useState("");
+    const requestId = useRef(0);
+    const lastRequest = useRef(null);
+    const onFix = useRef(null);
+    function resetPlan() {
+        requestId.current++;
+        lastRequest.current = null;
+        setLoading(false);
+        setRouteData(null);
+        setSelectedRoute(null);
+        setError("");
+    }
+    useEffect(() => {
+        if (!tracking) return;
+        let active = true;
+        const geo = navigator.geolocation;
+        if (!geo) {
+            setGpsMessage("Location unavailable. Enter a starting place.");
+            setTracking(false);
+            return;
+        }
+        let bestAccuracy = Infinity, acceptedAt = 0;
+        const id = geo.watchPosition(({coords}) => {
+            if (!active || !Number.isFinite(coords.accuracy)) return;
+            if (coords.accuracy > Math.max(30, bestAccuracy * 2) && Date.now() - acceptedAt < 30000) return;
+            bestAccuracy = coords.accuracy;
+            acceptedAt = Date.now();
+            onFix.current(coords);
+        }, error => {
+            if (!active) return;
+            setGpsMessage(error.code === 1 ? "Location permission denied." : "Waiting for a location fix.");
+            if (error.code === 1) setTracking(false);
+        }, {enableHighAccuracy: true, maximumAge: 0, timeout: 15000});
+        return () => { active = false; geo.clearWatch(id); };
+    }, [tracking]);
+    const previousDefault = useRef(defaultStart);
+    useEffect(() => {
+        if (previousDefault.current === defaultStart) return;
+        previousDefault.current = defaultStart;
+        setTracking(false); resetPlan();
+        setStart(defaultStart.name);
+        setStartPlace(defaultStart);
+        setRouteData(null); setSelectedRoute(null); setError("");
+    }, [defaultStart]);
+    const [destinationPlace, setDestinationPlace] = useState(() => params.get("destination") ? null : localMatches("Saravanampatti")[0]);
+
+    // SEARCH INPUTS
+    // --------------------------------------------------------
+
+    const [
+        start,
+        setStart
+    ] = useState(params.get("start") || defaultStart.name);
+
+
+    const [
+        destination,
+        setDestination
+    ] = useState(params.get("destination") || "Saravanampatti");
+
+
+    // --------------------------------------------------------
+    // ROUTE STATE
+    // --------------------------------------------------------
+
+    const [
+        routeData,
+        setRouteData
+    ] = useState(null);
+
+
+    const [
+        selectedRoute,
+        setSelectedRoute
+    ] = useState(null);
+
+
+    const [
+        loading,
+        setLoading
+    ] = useState(false);
+
+
+    const [
+        error,
+        setError
+    ] = useState("");
+
+
+    // ========================================================
+    // CALCULATE ROUTE
+    // ========================================================
+
+    useEffect(() => {
+        onFix.current = coords => {
+            const place = { name: "My location", latitude: coords.latitude, longitude: coords.longitude, accuracy: coords.accuracy };
+            setGpsMessage(coords.accuracy > 100 ? "Approximate device location. Pin your starting point for more precision." : "");
+            setStart(place.name);
+            setStartPlace(place);
+            const last = lastRequest.current;
+            if (!last) return;
+            const meters = last.place ? 111320 * Math.hypot(place.latitude - last.place.latitude,
+                (place.longitude - last.place.longitude) * Math.cos(place.latitude * Math.PI / 180)) : Infinity;
+            if (meters >= Math.max(40, place.accuracy) && (!last.gps || (!loading && Date.now() - last.time >= 10000))) {
+                handleCalculateRoute(null, place, mode);
+            }
+        };
+    });
+    async function handleCalculateRoute(event, origin = startPlace, travelMode = mode) {
+
+        event?.preventDefault();
+        if (stops.some(stop => !stop.place)) {
+            setError("Choose a suggested place for each stop or remove the unused stop.");
+            return;
+        }
+        const id = ++requestId.current;
+
+
+        setError("");
+
+        if (event || travelMode !== mode) { setRouteData(null); setSelectedRoute(null); }
+
+
+        const cleanStart =
+            (origin?.name || start).trim();
+
+
+        const cleanDestination =
+            destination.trim();
+
+
+        // ----------------------------------------------------
+        // VALIDATION
+        // ----------------------------------------------------
+
+        if (!cleanStart) {
+
+            setError(
+                "Please enter a starting location."
+            );
+
+            return;
+        }
+
+
+        if (!cleanDestination) {
+
+            setError(
+                "Please enter a destination."
+            );
+
+            return;
+        }
+
+
+        if (
+            cleanStart.toLowerCase() ===
+            cleanDestination.toLowerCase()
+        ) {
+
+            setError(
+                "Starting location and destination must be different."
+            );
+
+            return;
+        }
+
+
+        // ----------------------------------------------------
+        // API CALL
+        // ----------------------------------------------------
+
+        try {
+
+            setLoading(true);
+            lastRequest.current = {place: origin, time: Date.now(), gps: Number.isFinite(origin?.accuracy)};
+
+
+            console.log(
+                "Calculating route:",
+                {
+                    start: cleanStart,
+                    destination: cleanDestination
+                }
+            );
+
+
+            const data =
+                await getSafeRoute(
+                    cleanStart,
+                    cleanDestination, origin, destinationPlace, travelMode, stops.map(stop => stop.place)
+                );
+
+
+            console.log(
+                "Safe Route API response:",
+                data
+            );
+
+
+            if (
+                !data?.safestRoute
+            ) {
+
+                throw new Error(
+                    "No safe route was returned by the server."
+                );
+            }
+
+
+            if (id !== requestId.current) return;
+            setRouteData(data);
+
+            setSelectedRoute(
+                data.safestRoute
+            );
+
+        } catch (err) {
+            if (id !== requestId.current) return;
+            console.error(
+                "Safe route error:",
+                err
+            );
+
+
+            setError(
+                /502|503|504|failed to fetch|networkerror/i.test(err?.message || "")
+                    ? "The route service is unavailable. Keep your locations and try Show Route again."
+                    : err?.message ||
+                "Unable to calculate safe route."
+            );
+
+
+        } finally {
+            if (id === requestId.current) setLoading(false);
+        }
+    }
+
+
+    // ========================================================
+    // ALL ROUTES
+    // ========================================================
+
+    const routes =
+        useMemo(() => {
+
+            if (
+                !routeData
+            ) {
+
+                return [];
+            }
+
+
+            if (
+                Array.isArray(
+                    routeData.allRoutes
+                ) &&
+                routeData.allRoutes.length
+            ) {
+
+                return routeData.allRoutes;
+            }
+
+
+            if (
+                routeData.safestRoute
+            ) {
+
+                return [
+                    routeData.safestRoute
+                ];
+            }
+
+
+            return [];
+
+        }, [
+            routeData
+        ]);
+
+
+    // ========================================================
+    // SELECTED ROUTE COORDINATES
+    // ========================================================
+
+    const previewPath = useMemo(() => [startPlace || defaultStart, destinationPlace || startPlace || defaultStart]
+        .map(place => [place.longitude, place.latitude]), [startPlace, destinationPlace, defaultStart]);
+
+    const selectedCoordinates =
+        useMemo(() => {
+
+            return convertCoordinates(
+                selectedRoute
+                    ?.geometry
+                    ?.coordinates || []
+            );
+
+        }, [
+            selectedRoute
+        ]);
+
+
+    // ========================================================
+    // MAP CENTER
+    // ========================================================
+
+    const mapCenter =
+        selectedCoordinates.length > 0
+            ? selectedCoordinates[
+                Math.floor(
+                    selectedCoordinates.length / 2
+                )
+            ]
+            : DEFAULT_CENTER;
+
+
+    // ========================================================
+    // START POINT
+    // ========================================================
+
+    const startPoint =
+        selectedCoordinates.length > 0
+            ? selectedCoordinates[0]
+            : null;
+
+
+    // ========================================================
+    // DESTINATION POINT
+    // ========================================================
+
+    const destinationPoint =
+        selectedCoordinates.length > 1
+            ? selectedCoordinates[
+                selectedCoordinates.length - 1
+            ]
+            : null;
+
+
+    // ========================================================
+    // RENDER
+    // ========================================================
+
+    return (
+
+        <div
+            className="data-page safe-route-page"
+            style={{
+                width: "100%"
+            }}
+        >
+
+            {/* =================================================
+                HEADER
+            ================================================= */}
+
+            <header className="route-hero">
+                <div><h1>Plan your route</h1>
+                    <p>Compare driving routes using rainfall and heat forecasts along the way.</p>
+                </div>
+                <TerrainScene />
+            </header>
+
+            <section
+                className="dashboard-card"
+                style={{
+                    marginBottom: "20px"
+                }}
+            >
+
+                <div
+                    style={{
+                        display: "flex",
+                        justifyContent:
+                            "space-between",
+                        alignItems: "center",
+                        gap: "20px",
+                        marginBottom: "20px"
+                    }}
+                >
+
+                    <div>
+
+                        <span className="card-label">
+                            ROUTE PLANNER
+                        </span>
+
+
+                        <h2
+                            style={{
+                                marginTop: "6px"
+                            }}
+                        >
+                            Where are you going?
+                        </h2>
+
+                    </div>
+
+
+                    <Navigation
+                        size={28}
+                    />
+
+                </div>
+
+
+                <div role="group" aria-label="Travel mode" className="travel-modes">
+                    {[["car","Car"],["motorcycle","Bike"],["bicycle","Cycle"],["pedestrian","Walk"]].map(([value,label]) =>
+                        <button type="button" key={value} aria-pressed={value === mode} onClick={() => {
+                            if (value === mode) return;
+                            setMode(value);
+                            if (start.trim() && destination.trim()) handleCalculateRoute(null, startPlace, value);
+                        }}>{label}</button>)}
+                </div>
+                <MapExtras route={selectedRoute} view={mapView} setView={setMapView} previewPath={previewPath} />
+                <form
+                    onSubmit={
+                        handleCalculateRoute
+                    }
+                    className="route-fields"
+                >
+
+                    {/* START */}
+
+                    <div>
+
+                        <label
+                            style={{
+                                display: "block",
+                                marginBottom: "8px"
+                            }}
+                        >
+                            Starting Location
+                        </label>
+
+
+                        <div
+                            style={{
+                                position:
+                                    "relative"
+                            }}
+                        >
+
+                            <MapPin
+                                size={18}
+                                style={{
+                                    position:
+                                        "absolute",
+                                    left: "14px",
+                                    top: "50%",
+                                    transform:
+                                        "translateY(-50%)"
+                                }}
+                            />
+
+
+                            <RoutePlaceInput label="Starting location" value={start}
+                                onChange={(name, place) => { setTracking(false); setGpsMessage(""); resetPlan(); setStart(name); setStartPlace(place); setSelectedRoute(null); setRouteData(null); setError('') } } />
+
+                        </div>
+                        <div className="device-location"><button type="button" aria-pressed={tracking} onClick={() => {
+                            setGpsMessage(tracking ? "" : "Waiting for a location fix.");
+                            setTracking(!tracking);
+                        }}>{tracking ? "Stop live location" : "Use my current location"}</button>
+                        <small role="status">{gpsMessage}</small></div>{Number.isFinite(startPlace?.accuracy) && <small className="gps-accuracy">Device accuracy: ±{Math.ceil(startPlace.accuracy)} m</small>}
+                        <button type="button" className="pin-start" aria-expanded={pickingStart} onClick={() => {
+                            setPickingDestination(false); setPickingStart(!pickingStart);
+                            if (!pickingStart) setTracking(false);
+                        }}><MapPin size={16} aria-hidden="true" />{pickingStart ? "Cancel pin selection" : "Pin my starting point"}</button>
+                        {pickingStart && <div><small>Zoom in and tap your starting point on the map.</small>
+                            <LocationMap showSearch={false} place={startPlace || defaultStart} onPin={place => {
+                                resetPlan(); setGpsMessage(""); setStart(place.name); setStartPlace(place); setPickingStart(false);
+                            }}/></div>}
+
+
+                    </div>
+
+
+                    {/* DESTINATION */}
+
+                    <div>
+
+                        <label
+                            style={{
+                                display: "block",
+                                marginBottom: "8px"
+                            }}
+                        >
+                            Destination
+                        </label>
+
+
+                        <div
+                            style={{
+                                position:
+                                    "relative"
+                            }}
+                        >
+
+                            <Navigation
+                                size={18}
+                                style={{
+                                    position:
+                                        "absolute",
+                                    left: "14px",
+                                    top: "50%",
+                                    transform:
+                                        "translateY(-50%)"
+                                }}
+                            />
+
+
+                            <RoutePlaceInput label="Destination" value={destination}
+                                onChange={(name, place) => { resetPlan(); setDestination(name); setDestinationPlace(place); setSelectedRoute(null); setRouteData(null); setError('') } } />
+
+                        </div>
+
+                        <button type="button" className="pin-start" aria-expanded={pickingDestination} onClick={() => {
+                            setPickingStart(false); setPickingDestination(!pickingDestination);
+                        }}><MapPin size={16} aria-hidden="true" />{pickingDestination ? "Cancel pin selection" : "Pin destination"}</button>
+                        {pickingDestination && <div><small>Zoom in and tap your destination.</small>
+                            <LocationMap showSearch={false} pinLabel="Pinned destination" place={destinationPlace || startPlace || defaultStart} onPin={place => {
+                                resetPlan(); setDestination(place.name); setDestinationPlace(place); setPickingDestination(false);
+                            }}/></div>}
+                    </div>
+
+
+                    {/* BUTTON */}
+
+                    <button
+                        type="submit"
+                        disabled={loading}
+                        style={{
+                            height: "48px",
+                            padding:
+                                "0 22px",
+                            border: "none",
+                            borderRadius:
+                                "12px",
+                            cursor:
+                                loading
+                                    ? "not-allowed"
+                                    : "pointer",
+                            display:
+                                "flex",
+                            alignItems:
+                                "center",
+                            justifyContent:
+                                "center",
+                            gap: "8px",
+                            fontWeight:
+                                700,
+                            opacity:
+                                loading
+                                    ? 0.7
+                                    : 1
+                        }}
+                    >
+
+                        {loading ? (
+
+                            <>
+
+                                <LoaderCircle
+                                    size={18}
+                                    className="loading-icon"
+                                />
+
+                                Calculating...
+
+                            </>
+
+                        ) : (
+
+                            <>
+
+                                <Search
+                                    size={18}
+                                />
+
+                                Show Route
+
+                            </>
+
+                        )}
+
+                    </button>
+
+                    <div className="waypoint-tools">
+                        {stops.map((stop,i) => <div className="waypoint-row" key={stop.id}>
+                            <label>Stop {i+1}</label>
+                            <RoutePlaceInput label={`Stop ${i+1}`} value={stop.name} onChange={(name,place) => {
+                                resetPlan(); setStops(rows => rows.map(r => r.id === stop.id ? {...r,name,place} : r));
+                            }}/>
+                            <button type="button" onClick={() => {resetPlan();setStops(rows => rows.filter(r=>r.id!==stop.id));}}>Remove stop {i+1}</button>
+                        </div>)}
+                        <button type="button" disabled={stops.length >= 8} onClick={() => {
+                            const row = {id:++stopId.current,name:"",place:null};
+                            resetPlan();setStops(rows=>[...rows,row]);
+                        }}>Add stop</button>
+                        <button type="button" onClick={() => {
+                            resetPlan();setTracking(false);setGpsMessage("");setPickingStart(false);setPickingDestination(false);
+                            setStart(destination);setStartPlace(destinationPlace);setDestination(start);setDestinationPlace(startPlace);
+                            setStops(rows=>[...rows].reverse());
+                        }}>Reverse journey</button>
+                    </div>
+                </form>
+                {error && <div className="route-feedback" role="alert">
+                    <AlertTriangle size={18} aria-hidden="true" /><span>{error}</span>
+                </div>}
+
+
+            </section>
+
+
+            {/* =================================================
+                MAP + SUMMARY
+            ================================================= */}
+
+            {!selectedRoute && !pickingStart && !pickingDestination && (mapView === "Road map" ?
+                <LocationMap showSearch={false} place={startPlace || defaultStart} destination={destinationPlace} /> :
+                <GooglePanel key={mapView} view={mapView} path={previewPath} name={destination} />)}
+
+            {selectedRoute && (
+
+                <section className="route-results"
+                    style={{
+                        display: "grid",
+                        gap: "20px",
+                        width: "100%"
+                    }}
+                >
+
+                    <section className="trip-summary dashboard-card" aria-label="Selected route trip summary">
+                        <dl>{[
+                            ["Distance", selectedRoute.distanceKm + " km"],
+                            ["Estimated time", Math.round(selectedRoute.durationMinutes) + " min"],
+                            ["Climate risk", selectedRoute.riskLevel || "Unknown"],
+                            ["Flood risk", selectedRoute.floodRisk || "Unknown"],
+                            ["Heat risk", selectedRoute.heatRisk || "Unknown"],
+                            ["Heat and flood score", Number.isFinite(selectedRoute.climateScore) ? Math.round(selectedRoute.climateScore) + " / 100" : "Unavailable"],
+                            ["Three-day forecast coverage", Number.isInteger(selectedRoute.sampledCheckpoints) ? selectedRoute.assessedCheckpoints + " of " + selectedRoute.sampledCheckpoints + " checkpoints" : "Unknown"],
+                        ].map(([label,value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+                        <VoiceGuidance route={selectedRoute} onPosition={setNavPosition} />
+                    </section>
+                    {/* =================================================
+                        MAP
+                    ================================================= */}
+
+                    <div
+                        className="dashboard-card"
+                        style={{
+                            padding: "12px",
+                            minWidth: 0
+                        }}
+                    >
+
+                        <div
+                            style={{
+                                display: "flex",
+                                justifyContent:
+                                    "space-between",
+                                alignItems:
+                                    "center",
+                                padding:
+                                    "8px 10px 14px"
+                            }}
+                        >
+
+                            <div>
+
+                                <span className="card-label">
+                                    ROAD MAP
+                                </span>
+
+
+                                <h2
+                                    style={{
+                                        marginTop:
+                                            "5px"
+                                    }}
+                                >
+                                    {start} → {destination}
+                                </h2>
+
+                            </div>
+
+
+                            <span
+                                style={{
+                                    display:
+                                        "flex",
+                                    alignItems:
+                                        "center",
+                                    gap: "6px",
+                                    fontSize:
+                                        "13px"
+                                }}
+                            >
+
+                                <span
+                                    style={{
+                                        width:
+                                            "8px",
+                                        height:
+                                            "8px",
+                                        borderRadius:
+                                            "50%",
+                                        background:
+                                            "#22c55e"
+                                    }}
+                                />
+
+                                ROUTE
+
+                            </span>
+
+                        </div>
+
+
+                        <div
+                            style={{
+                                width: "100%",
+                                height: "560px",
+                                overflow:
+                                    "hidden",
+                                borderRadius:
+                                    "14px"
+                            }}
+                        >
+
+                            {pickingStart || pickingDestination ? null : mapView !== "Road map" ? <GooglePanel key={mapView} view={mapView} path={selectedRoute.geometry.coordinates} route={selectedRoute} name={destination} navPosition={navPosition}/> : <MapContainer
+                                center={
+                                    mapCenter
+                                }
+                                zoom={7}
+                                scrollWheelZoom={
+                                    true
+                                }
+                                style={{
+                                    width:
+                                        "100%",
+                                    height:
+                                        "100%"
+                                }}
+                            >
+
+                                {selectedRoute?.healthAlerts?.filter(a => a.kind === "containment" && a.geometry).map(a =>
+                                    <GeoJSON key={JSON.stringify(a)} data={a.geometry}
+                                        style={{color: "#bb2547", weight: 2, dashArray: "6 4", fillOpacity: 0.18}}>
+                                        <Popup><strong>{a.title}</strong><br />{a.from} to {a.through}</Popup>
+                                    </GeoJSON>)}
+
+                                <TileLayer
+                                    attribution='&copy; OpenStreetMap contributors'
+                                    url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+                                />
+
+
+                                {/* FIT WHOLE ROAD ROUTE */}
+
+                                <FitRoute
+                                    points={
+                                        selectedCoordinates
+                                    }
+                                />
+
+
+                                {/* =================================================
+                                    ROAD ROUTE
+                                ================================================= */}
+
+                                {selectedCoordinates.length > 1 && (
+
+                                    <Polyline
+                                        positions={
+                                            selectedCoordinates
+                                        }
+                                        pathOptions={{
+                                            color:
+                                                getRiskColor(
+                                                    selectedRoute.riskLevel
+                                                ),
+                                            weight:
+                                                7,
+                                            opacity:
+                                                0.95,
+                                            lineCap:
+                                                "round",
+                                            lineJoin:
+                                                "round"
+                                        }}
+                                    />
+
+                                )}
+
+
+                                {/* =================================================
+                                    START MARKER
+                                ================================================= */}
+
+                                {(selectedRoute.riskPoints ?? []).map((point, index) => (
+                                    <CircleMarker key={index} center={[point.latitude, point.longitude]} radius={6}
+                                        pathOptions={{ color: "#fff", weight: 2, fillColor: "#365ca1", fillOpacity: 1 }}>
+                                        <Popup>
+                                            <strong>Forecast checkpoint {index + 1}</strong><br />
+                                            Heat: {point.heatRisk} · Flood: {point.floodRisk}<br />
+                                            Peak apparent temperature: {point.maxTemperature} °C<br />
+                                            Peak daily rain: {point.maxRainfall} mm
+                                        </Popup>
+                                    </CircleMarker>
+                                ))}
+                                {startPoint && (
+
+                                    <CircleMarker
+                                        center={
+                                            startPoint
+                                        }
+                                        radius={
+                                            10
+                                        }
+                                        pathOptions={{
+                                            color:
+                                                "#ffffff",
+                                            weight:
+                                                3,
+                                            fillColor:
+                                                "#22c55e",
+                                            fillOpacity:
+                                                1
+                                        }}
+                                    >
+
+                                        <Popup>
+
+                                            <strong>
+                                                Starting Point
+                                            </strong>
+
+                                            <br />
+
+                                            {start}
+
+                                        </Popup>
+
+                                    </CircleMarker>
+
+                                )}
+
+
+                                {/* =================================================
+                                    DESTINATION MARKER
+                                ================================================= */}
+
+                                {destinationPoint && (
+
+                                    <CircleMarker
+                                        center={
+                                            destinationPoint
+                                        }
+                                        radius={
+                                            10
+                                        }
+                                        pathOptions={{
+                                            color:
+                                                "#ffffff",
+                                            weight:
+                                                3,
+                                            fillColor:
+                                                "#ef4444",
+                                            fillOpacity:
+                                                1
+                                        }}
+                                    >
+
+                                        <Popup>
+
+                                            <strong>
+                                                Destination
+                                            </strong>
+
+                                            <br />
+
+                                            {destination}
+
+                                        </Popup>
+
+                                    </CircleMarker>
+
+                                )}
+
+                                {navPosition && <>
+                                    <Circle center={navPosition.point} radius={navPosition.accuracy} interactive={false}
+                                        pathOptions={{color:"#1778d4",weight:1,fillOpacity:0.10}} />
+                                    <CircleMarker center={navPosition.point} radius={8} pathOptions={{color:"white",fillColor:"#176bcc",fillOpacity:1}}>
+                                        <Popup>Device estimate · ±{Math.ceil(navPosition.accuracy)} m</Popup>
+                                    </CircleMarker>
+                                </>}
+                            </MapContainer>}
+
+                            {["Road map","Traffic"].includes(mapView) && !pickingStart && !pickingDestination && <p className="route-legend">Green: mapped road start · Blue: forecast checkpoints · Red: destination</p>}
+
+                        </div>
+
+                    </div>
+
+
+                    {/* =================================================
+                        SUMMARY
+                    ================================================= */}
+
+                    <div
+                        className="dashboard-card"
+                        style={{
+                            minWidth: 0,
+                            padding:
+                                "28px"
+                        }}
+                    >
+
+                        <span className="card-label">
+                            SELECTED ROUTE
+                        </span>
+
+
+                        <h2
+                            style={{
+                                marginTop:
+                                    "8px"
+                            }}
+                        >
+                            Route {selectedRoute.routeNumber} overview
+                        </h2>
+
+
+                        <p
+                            style={{
+                                opacity:
+                                    0.75,
+                                lineHeight:
+                                    1.6
+                            }}
+                        >
+                            {routeData?.recommendation ||
+                                "Route calculated using current road and climate-risk information."}
+                        </p>
+
+
+
+                        <section className="pandemic-status" aria-label="Pandemic conditions">
+                            <h3>Public-health alerts</h3>
+                            <p><strong>{selectedRoute.healthAlerts?.some(a => a.kind !== "historical")
+                                ? "Matching public-health notice on this journey"
+                                : routeData.liveHealth?.status === "checked" ? "No matching current advisory in the checked records"
+                                : "Current advisory coverage unknown"}</strong></p>
+                            <details><summary>Sources and update times</summary>
+                                <p>NDMA feed: {routeData.liveHealth?.status || "unavailable"}</p>
+                                {routeData.liveHealth && <p>Last attempt: {new Date(routeData.liveHealth.checkedAt).toLocaleString("en-IN", {timeZone:"Asia/Kolkata"})} IST · <a href={routeData.liveHealth.source}>Official feed</a></p>}
+                                {routeData.liveHealth?.lastSuccessAt && <p>Last successful check: {new Date(routeData.liveHealth.lastSuccessAt).toLocaleString("en-IN", {timeZone:"Asia/Kolkata"})} IST</p>}
+                                {routeData.healthCheckedAt && <p>Imported records checked: {new Date(routeData.healthCheckedAt).toLocaleString("en-IN", {timeZone:"Asia/Kolkata"})} IST</p>}
+                            </details>
+                            {routeData.liveHealth?.status === "cached" && <p>Cached advisories. Recent updates or cancellations could be missing.</p>}
+                            {(selectedRoute.healthAlerts || []).map(alert => (
+                                <article key={[alert.kind,alert.title,alert.district,alert.from].join("-")}>
+                                    <strong>{alert.kind === "containment" ? "Route intersects an active containment zone" :
+                                        alert.kind === "health" ? "Public-health advisory" : alert.kind === "district" ? "District advisory" : "Historical district report"}</strong>
+                                    <p>{alert.district} · {alert.title}</p>
+                                    <small>{alert.from} to {alert.through} · {alert.source ? <a href={alert.source} target="_blank" rel="noreferrer">Official notice</a> : "Source unavailable"}</small>
+                                </article>
+                            ))}
+                            {!selectedRoute.healthAlerts?.some(alert => alert.kind === "containment") &&
+                                <p>Local containment-zone coverage is incomplete. Infection risk cannot be estimated from these records.</p>}
+                        </section>
+                        <section className="flood-outlook" aria-label="Flood forecast">
+                            <h3>Three-day flood outlook <span>{selectedRoute.floodRisk || "Unknown"}</span></h3>
+                            <dl>{[["Highest daily rainfall", "maxRainfall", "mm"], ["Peak river discharge", "riverDischarge", "m³/s"]].map(([label,key,unit]) => {
+                                const readings = (selectedRoute.riskPoints || []).map(point => point[key]).filter(Number.isFinite);
+                                return <div key={key}><dt>{label}</dt><dd>{readings.length ? Math.max(...readings) + " " + unit : "Unavailable"}</dd></div>;
+                            })}</dl>
+                            <small>Forecast across sampled checkpoints. Road flooding has not been verified.</small>
+                        </section>
+
+                    </div>
+
+                </section>
+
+            )}
+
+
+            {/* =================================================
+                ALTERNATIVE ROUTES
+            ================================================= */}
+
+            {routes.length > 1 && (
+
+                <section
+                    className="dashboard-card"
+                    style={{
+                        marginTop:
+                            "20px"
+                    }}
+                >
+
+                    <div
+                        style={{
+                            display:
+                                "flex",
+                            alignItems:
+                                "center",
+                            gap:
+                                "10px",
+                            marginBottom:
+                                "18px"
+                        }}
+                    >
+
+                        <RouteIcon
+                            size={20}
+                        />
+
+                        <h2>
+                            Available Routes
+                        </h2>
+
+                    </div>
+
+
+                    <div
+                        style={{
+                            display:
+                                "grid",
+                            gridTemplateColumns:
+                                "repeat(auto-fit, minmax(220px, 1fr))",
+                            gap:
+                                "14px"
+                        }}
+                    >
+
+                        {routes.map(
+                            (route) => {
+
+                                const isSelected =
+                                    selectedRoute?.routeNumber ===
+                                    route?.routeNumber;
+
+
+                                return (
+
+                                    <button
+                                        key={
+                                            route.routeNumber
+                                        }
+                                        type="button"
+                                        aria-pressed={isSelected}
+                                        onClick={() =>
+                                            setSelectedRoute(
+                                                route
+                                            )
+                                        }
+                                        style={{
+                                            textAlign:
+                                                "left",
+                                            padding:
+                                                "18px",
+                                            borderRadius:
+                                                "14px",
+                                            border:
+                                                isSelected
+                                                    ? "2px solid #22c55e"
+                                                    : "1px solid rgba(148,163,184,.2)",
+                                            background:
+                                                "rgba(15,23,42,.5)",
+                                            color:
+                                                "inherit",
+                                            cursor:
+                                                "pointer"
+                                        }}
+                                    >
+
+                                        <span className="card-label">
+                                            ROUTE{" "}
+                                            {
+                                                route.routeNumber
+                                            }
+                                        </span>
+
+
+                                        <h3>
+                                            {routeData.hasRecommendation !== false && route.routeNumber === routeData.safestRoute.routeNumber
+                                                ? "Recommended"
+                                                : "Alternative"}
+                                        </h3>
+
+
+                                        <p>{compareHealth(route, routes)}</p>
+                                        <p>
+                                            {Number(
+                                                route.distanceKm ||
+                                                0
+                                            ).toFixed(1)}{" "}
+                                            km
+                                        </p>
+
+
+                                        <p>
+                                            {Math.floor(
+                                                Number(
+                                                    route.durationMinutes ||
+                                                    0
+                                                ) / 60
+                                            )}
+                                            h{" "}
+                                            {Math.round(
+                                                Number(
+                                                    route.durationMinutes ||
+                                                    0
+                                                ) % 60
+                                            )}
+                                            m
+                                        </p>
+
+
+                                        <p>
+                                            Risk:{" "}
+                                            {
+                                                route.riskLevel
+                                            }
+                                        </p>
+
+                                    </button>
+
+                                );
+                            }
+                        )}
+
+                    </div>
+
+                </section>
+
+            )}
+
+
+            {/* =================================================
+                INITIAL STATE
+            ================================================= */}
+
+            {!selectedRoute &&
+                !loading &&
+                !error && (
+
+                    <section
+                        className="dashboard-card"
+                    >
+
+                        <div
+                            style={{
+                                textAlign:
+                                    "center",
+                                padding:
+                                    "50px 20px"
+                            }}
+                        >
+
+                            <Navigation
+                                size={42}
+                            />
+
+
+                            <h2>
+                                Plan your journey
+                            </h2>
+
+
+                            <p>
+                                Enter a starting location
+                                and destination to display
+                                the actual road route.
+                            </p>
+
+                        </div>
+
+                    </section>
+
+                )}
+
+        </div>
+    );
+}

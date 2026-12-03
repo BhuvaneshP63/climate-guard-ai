@@ -1,0 +1,42 @@
+import unittest
+from unittest.mock import patch
+from xml.etree.ElementTree import fromstring
+import live_health
+from health_alerts import route_notices
+
+
+class LiveHealthTest(unittest.TestCase):
+    def setUp(self):
+        live_health._cache = None
+        live_health._until = 0
+        self.addCleanup(self.setUpCache)
+
+    def setUpCache(self):
+        live_health._cache = None
+        live_health._until = 0
+
+    def test_public_health_polygon_and_cancellation(self):
+        feed = fromstring("<rss><channel><item><title>Dengue outbreak</title><link>https://sachet.ndma.gov.in/a</link></item></channel></rss>")
+        alert = fromstring("""<alert><identifier>A</identifier><status>Actual</status><scope>Public</scope>
+            <msgType>Alert</msgType><sent>2020-01-01T00:00:00Z</sent><info><event>Dengue outbreak</event>
+            <expires>2099-01-01T00:00:00Z</expires><area><areaDesc>Test area</areaDesc>
+            <polygon>11,77 11,78 12,78 12,77 11,77</polygon></area></info></alert>""")
+        with patch.object(live_health, "xml", side_effect=[feed,alert]):
+            result = live_health.refresh()
+        self.assertEqual(result["status"], "checked")
+        self.assertEqual(route_notices([[76,11.5],[79,11.5]], [], snapshot=result)[0]["kind"], "health")
+        live_health._until = 0
+        with patch.object(live_health, "xml", side_effect=ValueError("offline")):
+            cached = live_health.refresh()
+        self.assertEqual(cached["status"], "cached")
+        self.assertEqual(cached["lastSuccessAt"], result["lastSuccessAt"])
+        self.assertEqual(cached["notices"], result["notices"])
+        live_health._until = 0
+        feed.find("channel").append(fromstring("<item><title>Cancellation</title><link>https://sachet.ndma.gov.in/c</link></item>"))
+        cancel = fromstring("<alert><status>Actual</status><scope>Public</scope><msgType>Cancel</msgType><references>sender,A,date</references></alert>")
+        with patch.object(live_health, "xml", side_effect=lambda u:{live_health.FEED:feed,"https://sachet.ndma.gov.in/a":alert,"https://sachet.ndma.gov.in/c":cancel}[u]):
+            self.assertEqual(live_health.refresh()["notices"], [])
+
+    def test_unavailable(self):
+        with patch.object(live_health, "xml", side_effect=ValueError("offline")):
+            self.assertEqual(live_health.refresh()["status"], "unavailable")

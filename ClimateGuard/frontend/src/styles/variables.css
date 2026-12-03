@@ -1,0 +1,105 @@
+:root {
+    /* ================================
+     BRAND
+  ================================= */
+
+    --primary: #22c55e;
+    --primary-dark: #16a34a;
+    --primary-light: #4ade80;
+
+    /* ================================
+     BACKGROUND
+  ================================= */
+
+    --bg-primary: #07111f;
+    --bg-secondary: #0b1628;
+    --bg-tertiary: #101d31;
+
+    --bg-card: #111f33;
+    --bg-card-hover: #17283f;
+
+    /* ================================
+     TEXT
+  ================================= */
+
+    --text-primary: #f8fafc;
+    --text-secondary: #a7b4c7;
+    --text-muted: #6f8097;
+
+    /* ================================
+     RISK COLORS
+  ================================= */
+
+    --risk-low: #22c55e;
+    --risk-moderate: #f59e0b;
+    --risk-high: #f97316;
+    --risk-critical: #ef4444;
+
+    /* ================================
+     WEATHER COLORS
+  ================================= */
+
+    --weather-rain: #38bdf8;
+    --weather-temperature: #fb7185;
+    --weather-humidity: #60a5fa;
+    --weather-wind: #a78bfa;
+
+    /* ================================
+     STATUS
+  ================================= */
+
+    --success: #22c55e;
+    --warning: #f59e0b;
+    --danger: #ef4444;
+    --info: #38bdf8;
+
+    /* ================================
+     BORDER
+  ================================= */
+
+    --border-color: #24344a;
+    --border-light: #31445d;
+
+    /* ================================
+     BORDER RADIUS
+  ================================= */
+
+    --radius-sm: 6px;
+    --radius-md: 10px;
+    --radius-lg: 14px;
+    --radius-xl: 20px;
+
+    /* ================================
+     SHADOW
+  ================================= */
+
+    --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.15);
+    --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.2);
+    --shadow-lg: 0 16px 40px rgba(0, 0, 0, 0.3);
+
+    /* ================================
+     LAYOUT
+  ================================= */
+
+    --sidebar-width: 72px;
+    --navbar-height: 72px;
+
+    /* ================================
+     SPACING
+  ================================= */
+
+    --space-xs: 4px;
+    --space-sm: 8px;
+    --space-md: 16px;
+    --space-lg: 24px;
+    --space-xl: 32px;
+    --space-2xl: 48px;
+
+    /* ================================
+     TRANSITIONS
+  ================================= */
+
+    --transition-fast: 0.15s ease;
+    --transition-normal: 0.25s ease;
+    --transition-slow: 0.4s ease;
+}

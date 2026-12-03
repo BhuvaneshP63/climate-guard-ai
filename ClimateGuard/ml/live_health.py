@@ -1,0 +1,114 @@
+"""Read NDMA public CAP health alerts without sending route or GPS data."""
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
+import re
+from threading import Lock
+from time import monotonic
+from urllib.parse import urljoin, urlsplit
+from xml.etree import ElementTree as ET
+
+import requests
+
+FEED = "https://sachet.ndma.gov.in/cap_public_website/rss/rss_india.xml"
+HEALTH = re.compile(r"outbreak|epidemic|pandemic|containment|cholera|dengue|measles|nipah|influenza|covid|public health|chickenpox", re.I)
+_lock = Lock()
+_cache = None
+_until = 0
+
+
+def xml(url):
+    if urlsplit(url).hostname != "sachet.ndma.gov.in" or urlsplit(url).scheme != "https":
+        raise ValueError("Unexpected alert host")
+    response = requests.get(url, timeout=5, allow_redirects=False)
+    if response.status_code != 200:
+        raise ValueError("Source unavailable")
+    root = ET.fromstring(response.content)
+    for node in root.iter():
+        node.tag = node.tag.split("}")[-1]
+    return root
+
+
+def timestamp(value):
+    parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    if parsed.tzinfo is None:
+        raise ValueError("Missing time zone")
+    return parsed
+
+
+def read_alert(url):
+    doc = xml(url)
+    if doc.tag != "alert":
+        raise ValueError("Missing CAP document")
+    retired = set()
+    notices = []
+    if doc.findtext("status") != "Actual" or doc.findtext("scope") != "Public":
+        return retired, notices
+    if doc.findtext("msgType") in ("Cancel", "Update"):
+        retired.update(ref.split(",")[1] for ref in doc.findtext("references","").split() if ref.count(",")==2)
+    if doc.findtext("msgType") not in ("Alert","Update"):
+        return retired, notices
+    for info in doc.findall("info"):
+        event = info.findtext("event","")
+        if not HEALTH.search(event):
+            continue
+        start = info.findtext("effective") or doc.findtext("sent")
+        end = info.findtext("expires")
+        if not start or not end:
+            continue
+        for area in info.findall("area"):
+            polygons = []
+            for node in area.findall("polygon"):
+                ring = []
+                for pair in (node.text or "").split():
+                    lat, lon = map(float,pair.split(","))
+                    if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+                        raise ValueError("Invalid polygon")
+                    ring.append([lon,lat])
+                if len(ring)>=4 and ring[0]==ring[-1]:
+                    polygons.append([ring])
+            geometry = dict(type="MultiPolygon",coordinates=polygons) if polygons else None
+            label = area.findtext("areaDesc","").strip()
+            notices.append(dict(identifier=doc.findtext("identifier"), kind="health",
+                                title=info.findtext("headline") or event, district=label,
+                                geometry=geometry, source=url, startsAt=start, expiresAt=end,
+                                **{"from":timestamp(start).date().isoformat(),
+                                   "through":timestamp(end).date().isoformat()}))
+    return retired, notices
+
+
+def refresh():
+    global _cache, _until
+    with _lock:
+        if _cache and monotonic() < _until:
+            return _cache
+        checked = datetime.now(timezone.utc).isoformat()
+        notices, retired = [], set()
+        try:
+            feed = xml(FEED)
+            if feed.find("channel") is None:
+                raise ValueError("Invalid RSS")
+            links = []
+            for item in feed.findall("./channel/item"):
+                summary = " ".join(item.findtext(k,"") for k in ("title","description","category"))
+                if HEALTH.search(summary) or re.search(r"cancel|update", item.findtext("title",""), re.I):
+                    links.append(urljoin(FEED,item.findtext("link","")))
+            links = list(dict.fromkeys(links))
+            if len(links)>80:
+                raise ValueError("Feed exceeds processing window")
+            with ThreadPoolExecutor(max_workers=6) as pool:
+                for removed, records in pool.map(read_alert,links):
+                    retired.update(removed)
+                    notices.extend(records)
+            status = "checked"
+            last_success = datetime.now(timezone.utc).isoformat()
+        except (requests.RequestException, ET.ParseError, ValueError, TypeError):
+            status = "unavailable"
+            last_success = (_cache or {}).get("lastSuccessAt")
+            notices = []
+            if last_success and (datetime.now(timezone.utc) - timestamp(last_success)).total_seconds() <= 1800:
+                status = "cached"
+                notices = _cache["notices"]
+        _cache = dict(status=status, checkedAt=checked, lastSuccessAt=last_success, source=FEED,
+                      notices=[a for a in notices if a["identifier"] not in retired])
+        _until = monotonic() + (300 if status=="checked" else 45)
+        return _cache
