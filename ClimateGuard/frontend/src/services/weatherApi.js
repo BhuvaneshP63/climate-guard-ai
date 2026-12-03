@@ -31,9 +31,18 @@ export async function getCurrentWeather(
         `/api/weather/current?${params.toString()}`
     );
 
-    return fetchJson(
-        url,
-        undefined,
-        "Unable to load weather data."
-    );
+    try {
+        return await fetchJson(url, undefined, "Unable to load weather data.");
+    } catch (error) {
+        if (!Number.isFinite(Number(latitude)) || latitude == null ||
+            !Number.isFinite(Number(longitude)) || longitude == null) throw error;
+        const current = "temperature_2m,relative_humidity_2m,wind_speed_10m,precipitation,apparent_temperature";
+        const query = new URLSearchParams({latitude, longitude, current, timezone:"GMT"});
+        const data = await fetchJson("https://api.open-meteo.com/v1/forecast?" + query);
+        const values = data?.current;
+        if (!values || !current.split(",").every(field => Number.isFinite(values[field]))) throw error;
+        return {location:locationName, latitude, longitude, source:"Open-Meteo",
+            temperature:values.temperature_2m, humidity:values.relative_humidity_2m,
+            windSpeed:values.wind_speed_10m, rainfall:values.precipitation, feelsLike:values.apparent_temperature};
+    }
 }

@@ -165,6 +165,7 @@ function Weather() {
 
                     {/* MAIN WEATHER CARD */}
 
+                    {weather.source === "Open-Meteo" && <p>Weather supplied by <a href="https://open-meteo.com/">Open-Meteo</a>.</p>}
                     {weather.source === "MET Norway" && <p>Hourly forecast from <a href="https://www.met.no/en">MET Norway</a> (CC BY 4.0) · {new Date(weather.validAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })} IST. Rainfall covers the next hour.</p>}
                     <div className="weather-main-card">
 
