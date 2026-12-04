@@ -4,6 +4,7 @@ COPY ClimateGuard/frontend/package*.json ./
 RUN npm ci
 COPY ClimateGuard/frontend/index.html ClimateGuard/frontend/vite.config.js ./
 COPY ClimateGuard/frontend/src ./src
+ARG VITE_GOOGLE_MAPS_API_KEY
 RUN npm run build
 
 FROM python:3.13-slim

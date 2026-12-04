@@ -34,23 +34,23 @@ export function GooglePanel({view, path, name, route, navPosition}) {
   }, [trafficMap,navPosition]);
   const [lng,lat] = path.at(-1);
   useEffect(() => {
-    if (!key || !["Traffic","Place reviews"].includes(view)) return;
+    if (!key || !["Google road map","Satellite","Traffic","Place reviews"].includes(view)) return;
     let active=true, layer, clearRoute;
     setStatus("Loading…"); setPlace(null);
     async function load() {
       const maps=await googleMaps();
       if (!active) return;
-      if (view==="Traffic") {
+      if (["Google road map","Satellite","Traffic"].includes(view)) {
         const {Map,TrafficLayer}=await maps.importLibrary("maps");
         if (!active) return;
-        const map=new Map(host.current,{center:{lat,lng},zoom:13});
+        const map=new Map(host.current,{center:{lat,lng},zoom:13,mapTypeId:view==="Satellite"?"hybrid":"roadmap",gestureHandling:"greedy"});
         const bounds=new maps.LatLngBounds();
         for (const [x,y] of path) bounds.extend({lat:y,lng:x});
         if (!bounds.getNorthEast().equals(bounds.getSouthWest())) map.fitBounds(bounds);
         clearRoute = addRouteOverlays(maps,map,path,route);
         setTrafficMap(map);
-        layer=new TrafficLayer(); layer.setMap(map);
-        setStatus("Traffic colours appear where Google has coverage.");
+        if (view==="Traffic") { layer=new TrafficLayer(); layer.setMap(map); }
+        setStatus(view==="Traffic" ? "Traffic colours appear where Google has coverage." : "");
       } else {
         const {Place}=await maps.importLibrary("places");
         const {places}=await Place.searchByText({textQuery:name,fields:["displayName","location","id"],locationBias:{center:{lat,lng},radius:500},maxResultCount:1});
@@ -68,7 +68,7 @@ export function GooglePanel({view, path, name, route, navPosition}) {
     return ()=>{ active=false; clearRoute?.(); layer?.setMap(null); setTrafficMap(null); };
   },[view,path,name,lat,lng,route]);
   if (!key) return <p>Google Maps integration requires a configured browser API key.</p>;
-  if (view==="Traffic") return <><div className="provider-map" ref={host}/><p role="status">{status}</p></>;
+  if (["Google road map","Satellite","Traffic"].includes(view)) return <><div className="provider-map" ref={host}/><p role="status">{status}</p></>;
   if (view==="Place reviews") return <><p role="status">{status}</p>{place && <section>
     <a href={place.googleMapsURI} target="_blank" rel="noreferrer">{place.displayName} · Google Maps</a>
     {place.attributions?.map((a,i)=><p key={i}>{a.provider}</p>)}
@@ -93,7 +93,7 @@ export default function MapExtras({route,previewPath,view,setView}) {
     setTimeout(()=>URL.revokeObjectURL(url),1000);
   }
   return <section aria-label="Additional map views"><div className="travel-modes">
-    {["Road map","Traffic","Public transit","Satellite","Street View","Place reviews"].map(v=><button type="button" disabled={v !== "Road map" && !key} title={v !== "Road map" && !key ? "Google Maps is unavailable on this installation" : undefined} aria-pressed={view===v} key={v} onClick={()=>setView(v)}>{v}</button>)}
+    {["Road map","Google road map","Traffic","Public transit","Satellite","Street View","Place reviews"].map(v=><button type="button" disabled={v !== "Road map" && !key} title={v !== "Road map" && !key ? "Google Maps is unavailable on this installation" : undefined} aria-pressed={view===v} key={v} onClick={()=>setView(v)}>{v}</button>)}
     <button type="button" disabled={!route} onClick={save}>Download offline route map</button></div>
     </section>;
 }

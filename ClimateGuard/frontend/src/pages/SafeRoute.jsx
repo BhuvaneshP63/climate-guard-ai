@@ -190,7 +190,7 @@ export default function SafeRoute() {
     const [startPlace, setStartPlace] = useState(params.get("start") ? null : defaultStart);
     const [stops, setStops] = useState([]);
     const stopId = useRef(0);
-    const [mapView,setMapView] = useState(import.meta.env.VITE_GOOGLE_MAPS_API_KEY ? "Traffic" : "Road map");
+    const [mapView,setMapView] = useState((import.meta.env.VITE_GOOGLE_MAPS_API_KEY) ? "Google road map" : "Road map");
     const [mode, setMode] = useState("car");
     const [navPosition, setNavPosition] = useState(null);
     const [tracking, setTracking] = useState(false);
@@ -226,8 +226,9 @@ export default function SafeRoute() {
             onFix.current(coords);
         }, error => {
             if (!active) return;
-            setGpsMessage(error.code === 1 ? "Location permission denied." : "Waiting for a location fix.");
+            setGpsMessage(error.code === 1 ? "Allow Location in this site’s browser permissions, then retry or pin your start." : "Device location unavailable. Check device location settings, retry, or pin your start.");
             if (error.code === 1) setTracking(false);
+            else setGpsMessage("Waiting for a device location. Tracking is still active. You can also pin your start.");
         }, {enableHighAccuracy: true, maximumAge: 0, timeout: 15000});
         return () => { active = false; geo.clearWatch(id); };
     }, [tracking]);
