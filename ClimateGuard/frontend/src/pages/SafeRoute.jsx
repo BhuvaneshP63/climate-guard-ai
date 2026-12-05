@@ -1,4 +1,4 @@
-import { maxStartAccuracy, coarseLocationMessage } from "../services/deviceAccuracy";
+import { watchFreshLocation, maxStartAccuracy, coarseLocationMessage } from "../services/deviceAccuracy";
 import { readPreferences } from "../services/preferences";
 import MapExtras, { GooglePanel } from "../components/MapExtras";
 import LocationMap from "../components/LocationMap";
@@ -224,7 +224,7 @@ export default function SafeRoute() {
         }
         let bestAccuracy = Infinity, acceptedAt = 0;
         let latest = 0, coarseWarning = "";
-        const id = geo.watchPosition(({coords,timestamp}) => {
+        const stop = watchFreshLocation(geo, ({coords,timestamp}) => {
             if (timestamp < latest || Date.now() - timestamp > 30000) return;
             if (!active || !Number.isFinite(coords.accuracy)) return;
             if (coords.accuracy > Math.max(20, bestAccuracy * 1.5) && Date.now() - acceptedAt < 30000) return;
@@ -237,6 +237,9 @@ export default function SafeRoute() {
             coarseWarning = "";
             latest = timestamp;
             bestAccuracy = coords.accuracy;
+            if (!acceptedAt) {
+                document.getElementById("journey-map")?.scrollIntoView({block:"start"});
+            }
             acceptedAt = Date.now();
             onFix.current(coords);
         }, error => {
@@ -244,8 +247,8 @@ export default function SafeRoute() {
             setGpsMessage(error.code === 1 ? "Allow Location in this site’s browser permissions, then retry or pin your start." : "Device location unavailable. Check device location settings, retry, or pin your start.");
             if (error.code === 1) setTracking(false);
             else setGpsMessage(coarseWarning || "Waiting for a device location. Tracking is still active. You can also pin your start.");
-        }, {enableHighAccuracy: true, maximumAge: 0, timeout: 15000});
-        return () => { active = false; geo.clearWatch(id); };
+        });
+        return () => { active = false; stop(); };
     }, [tracking]);
     const previousDefault = useRef(defaultStart);
     useEffect(() => {
@@ -694,6 +697,7 @@ export default function SafeRoute() {
                             setGpsMessage(tracking ? "" : "Waiting for a location fix.");
                             setPickingStart(false); setPickingDestination(false);
                             if (!tracking) {
+                                if (["Street View","Place reviews","Public transit"].includes(mapView)) setMapView("Google road map");
                                 resetPlan();
                                 setStart("");
                                 setStartPlace(null);

@@ -1,4 +1,4 @@
-import { maxStartAccuracy, coarseLocationMessage } from "../services/deviceAccuracy";
+import { watchFreshLocation, maxStartAccuracy, coarseLocationMessage } from "../services/deviceAccuracy";
 import { useEffect, useRef, useState } from 'react'
 import { LocateFixed } from 'lucide-react'
 
@@ -12,11 +12,11 @@ export default function DeviceLocation({ onSelect }) {
     if (!geo) { setStatus('Location unavailable. Search for a village instead.'); return }
     setBusy(true)
     setStatus('Refining device location…')
-    let best, id, timer, active = true
+    let best, stopWatch, timer, active = true
     function stop() {
       active = false
       clearTimeout(timer)
-      if (id !== undefined) geo.clearWatch(id)
+      stopWatch?.()
       cancel.current = null
     }
     function finish(message) {
@@ -34,7 +34,7 @@ export default function DeviceLocation({ onSelect }) {
     }
     cancel.current = stop
     timer = setTimeout(() => finish('No location fix. Retry or select a place.'), 30000)
-    id = geo.watchPosition(({coords,timestamp}) => {
+    stopWatch = watchFreshLocation(geo, ({coords,timestamp}) => {
       if (Date.now() - timestamp > 30000) return
       if (!active || !Number.isFinite(coords.accuracy)) return
       if (!best || coords.accuracy < best.accuracy) best = coords
@@ -43,7 +43,7 @@ export default function DeviceLocation({ onSelect }) {
       else setStatus('Refining location · best accuracy ±' + Math.ceil(best.accuracy) + ' m')
     }, err => {
       if (err.code === 1) { best = null; finish('Allow location access in browser settings.') }
-    }, {enableHighAccuracy:true, maximumAge:0, timeout:15000})
+    })
   }
   return <div className="device-location"><button type="button" aria-disabled={busy} onClick={() => { if (!busy) locate() }}>
     <LocateFixed size={16} />{busy ? 'Locating…' : 'Use my current location'}

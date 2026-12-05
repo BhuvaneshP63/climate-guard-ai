@@ -15,7 +15,7 @@ function ChoosePin({onPin, pinLabel}) {
 function Recenter({ latitude, longitude, destination, accuracy, picking }) {
   const map = useMap()
   useEffect(() => {
-    if (destination) {
+    if (destination && !Number.isFinite(accuracy)) {
       map.fitBounds([[latitude, longitude], [destination.latitude, destination.longitude]], { padding: [32, 32], maxZoom: 14 })
     } else {
       map.setView([latitude, longitude], picking || accuracy <= 100 ? 17 : 12)
