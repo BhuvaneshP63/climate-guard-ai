@@ -1,3 +1,4 @@
+import { maxStartAccuracy, coarseLocationMessage } from "../services/deviceAccuracy";
 import { readPreferences } from "../services/preferences";
 import MapExtras, { GooglePanel } from "../components/MapExtras";
 import LocationMap from "../components/LocationMap";
@@ -222,11 +223,18 @@ export default function SafeRoute() {
             return;
         }
         let bestAccuracy = Infinity, acceptedAt = 0;
-        let latest = 0;
+        let latest = 0, coarseWarning = "";
         const id = geo.watchPosition(({coords,timestamp}) => {
             if (timestamp < latest || Date.now() - timestamp > 30000) return;
             if (!active || !Number.isFinite(coords.accuracy)) return;
             if (coords.accuracy > Math.max(20, bestAccuracy * 1.5) && Date.now() - acceptedAt < 30000) return;
+            if (coords.accuracy > maxStartAccuracy) {
+                coarseWarning = coarseLocationMessage(coords.accuracy) +
+                    (acceptedAt ? " Keeping the last usable position." : " Waiting for a better reading.");
+                setGpsMessage(coarseWarning);
+                return;
+            }
+            coarseWarning = "";
             latest = timestamp;
             bestAccuracy = coords.accuracy;
             acceptedAt = Date.now();
@@ -235,7 +243,7 @@ export default function SafeRoute() {
             if (!active) return;
             setGpsMessage(error.code === 1 ? "Allow Location in this site’s browser permissions, then retry or pin your start." : "Device location unavailable. Check device location settings, retry, or pin your start.");
             if (error.code === 1) setTracking(false);
-            else setGpsMessage("Waiting for a device location. Tracking is still active. You can also pin your start.");
+            else setGpsMessage(coarseWarning || "Waiting for a device location. Tracking is still active. You can also pin your start.");
         }, {enableHighAccuracy: true, maximumAge: 0, timeout: 15000});
         return () => { active = false; geo.clearWatch(id); };
     }, [tracking]);
@@ -685,6 +693,11 @@ export default function SafeRoute() {
                         <div className="device-location"><button type="button" aria-pressed={tracking} onClick={() => {
                             setGpsMessage(tracking ? "" : "Waiting for a location fix.");
                             setPickingStart(false); setPickingDestination(false);
+                            if (!tracking) {
+                                resetPlan();
+                                setStart("");
+                                setStartPlace(null);
+                            }
                             setTracking(!tracking);
                         }}>{tracking ? "Stop live location" : "Use my current location"}</button>
                         <small role="status">{gpsMessage}</small></div>{Number.isFinite(startPlace?.accuracy) && <small className="gps-accuracy">Device accuracy: ±{Math.ceil(startPlace.accuracy)} m</small>}
@@ -746,7 +759,7 @@ export default function SafeRoute() {
 
                     <button
                         type="submit"
-                        disabled={loading}
+                        disabled={loading || (tracking && !startPlace)}
                         style={{
                             height: "48px",
                             padding:

@@ -1,3 +1,4 @@
+import { maxStartAccuracy, coarseLocationMessage } from "../services/deviceAccuracy";
 import { useEffect, useRef, useState } from 'react'
 import { LocateFixed } from 'lucide-react'
 
@@ -23,6 +24,10 @@ export default function DeviceLocation({ onSelect }) {
       stop()
       setBusy(false)
       if (!best) { setStatus(message); return }
+      if (best.accuracy > maxStartAccuracy) {
+        setStatus(coarseLocationMessage(best.accuracy))
+        return
+      }
       setStatus('')
       onSelect({ name: 'My location · ' + best.latitude.toFixed(6) + ', ' + best.longitude.toFixed(6),
         latitude: best.latitude, longitude: best.longitude, accuracy: best.accuracy })
@@ -34,6 +39,7 @@ export default function DeviceLocation({ onSelect }) {
       if (!active || !Number.isFinite(coords.accuracy)) return
       if (!best || coords.accuracy < best.accuracy) best = coords
       if (best.accuracy <= 20) finish('')
+      else if (best.accuracy > maxStartAccuracy) setStatus(coarseLocationMessage(best.accuracy))
       else setStatus('Refining location · best accuracy ±' + Math.ceil(best.accuracy) + ' m')
     }, err => {
       if (err.code === 1) { best = null; finish('Allow location access in browser settings.') }
