@@ -16,7 +16,7 @@ function googleMaps() {
   return loading;
 }
 
-export function GooglePanel({view, path, name, route, navPosition, pin, onPin}) {
+export function GooglePanel({view, path, name, route, navPosition, pin, onPin, destinationOnly}) {
   const host = useRef(null);
   const [status,setStatus] = useState("");
   const [place,setPlace] = useState(null);
@@ -32,7 +32,7 @@ export function GooglePanel({view, path, name, route, navPosition, pin, onPin}) 
       icon:{path:maps.SymbolPath.CIRCLE,scale:8,fillColor:"#1778d4",fillOpacity:1,strokeColor:"white",strokeWeight:2}});
     return () => {radius.setMap(null);dot.setMap(null);};
   }, [trafficMap,navPosition]);
-  const [lng,lat] = path.at(-1);
+  const [lng,lat] = path.at(-1) || [];
   const pinHandler = useRef(onPin);
   useEffect(() => { pinHandler.current = onPin; }, [onPin]);
 
@@ -42,7 +42,7 @@ export function GooglePanel({view, path, name, route, navPosition, pin, onPin}) 
       const { Map } = await maps.importLibrary("maps");
       if (!active) return;
       setTrafficMap(new Map(host.current, {
-        zoom:13, gestureHandling:"greedy", mapTypeControl:false, streetViewControl:false,
+        center:{lat:20,lng:78},zoom:4, gestureHandling:"greedy", mapTypeControl:false, streetViewControl:false,
         clickableIcons:false
       }));
     }).catch(() => { if (active) setStatus("Google Maps could not load. Select Road map to retry with OpenStreetMap."); });
@@ -51,23 +51,26 @@ export function GooglePanel({view, path, name, route, navPosition, pin, onPin}) 
 
   useEffect(() => {
     if (!trafficMap) return;
+    if (!path.length) return;
     const bounds = new window.google.maps.LatLngBounds();
     for (const [x,y] of path) bounds.extend({lat:y,lng:x});
-    if (!route && navPosition && !pin) {
+    if (!route && navPosition && pin !== "Pinned destination") {
       const [latitude,longitude] = navPosition.point;
       const area = new window.google.maps.Circle({center:{lat:latitude,lng:longitude},radius:Math.max(100,navPosition.accuracy)});
       trafficMap.fitBounds(area.getBounds(),32);
       return;
     }
-    if (bounds.getNorthEast().equals(bounds.getSouthWest())) trafficMap.setCenter(bounds.getCenter());
+    if (bounds.getNorthEast().equals(bounds.getSouthWest())) { trafficMap.setCenter(bounds.getCenter()); trafficMap.setZoom(14); }
     else trafficMap.fitBounds(bounds,32);
   }, [trafficMap,path,route,pin]);
 
   useEffect(() => {
     if (!trafficMap || !pin) return;
+    if (path.length && !(pin === "Pinned start" && navPosition?.accuracy > 100)) {
     const [x,y] = pin === "Pinned start" ? path[0] : path.at(-1);
     trafficMap.setCenter({lat:y,lng:x});
     trafficMap.setZoom(17);
+    }
     trafficMap.setOptions({draggableCursor:"crosshair"});
     const listener = trafficMap.addListener("click", ({latLng}) => {
       const latitude = latLng.lat(), longitude = latLng.lng();
@@ -78,7 +81,11 @@ export function GooglePanel({view, path, name, route, navPosition, pin, onPin}) 
 
   const transit = view === "Public transit";
   useEffect(() => {
-    if (trafficMap && !pin) return addRouteOverlays(window.google.maps,trafficMap,path,transit ? null : route);
+    if (trafficMap && !pin && destinationOnly && !route) {
+      const marker = new window.google.maps.Marker({map:trafficMap,position:{lat,lng},title:"Destination"});
+      return () => marker.setMap(null);
+    }
+    if (trafficMap && !pin && path.length) return addRouteOverlays(window.google.maps,trafficMap,path,transit ? null : route);
   }, [trafficMap,path,route,pin,transit]);
 
   useEffect(() => {
@@ -91,6 +98,11 @@ export function GooglePanel({view, path, name, route, navPosition, pin, onPin}) 
     if (view === "Google road map") map.setMapTypeId("roadmap");
     async function load() {
       if (pin) return;
+      if ((view === "Public transit" && path.length < 2) ||
+          (["Street View","Place reviews"].includes(view) && !route && !destinationOnly && path.length < 2)) {
+        setStatus(view === "Public transit" ? "Select both endpoints." : "Select a destination.");
+        return;
+      }
       if (view === "Street View") {
         setStatus("Finding nearby street imagery…");
         const {StreetViewService} = await maps.importLibrary("streetView");

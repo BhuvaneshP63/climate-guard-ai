@@ -27,11 +27,11 @@ function TopNavbar({ onMenuClick }) {
           if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false)
         }} onKeyDown={e => { if (e.key === 'Escape') close() }}>
         <button ref={trigger} type="button" className="location-display" aria-expanded={open}
-          aria-label={'Change current location: ' + location.name} onClick={() => setOpen(!open)}>
+          aria-label={'Change current location: ' + (location?.name || "Choose location")} onClick={() => setOpen(!open)}>
           <MapPin size={17} />
           <div>
-            <span>{Number.isFinite(location.accuracy) ? "Device estimate · ±" + Math.ceil(location.accuracy) + " m" : "Selected location"}</span>
-            <strong>{location.name}</strong>
+            <span>{Number.isFinite(location?.accuracy) ? "Device estimate · ±" + Math.ceil(location?.accuracy) + " m" : "Selected location"}</span>
+            <strong>{(location?.name || "Choose location")}</strong>
           </div>
           <ChevronDown size={15} />
         </button>
@@ -39,21 +39,11 @@ function TopNavbar({ onMenuClick }) {
           <RoutePlaceInput label="Search for your village or town" value={query}
             onChange={(name, place) => { setQuery(name); if (place) select(place) }} />
           <DeviceLocation onSelect={select} />
+          {location && <button type="button" className="pin-start" onClick={() => select(null)}>Clear location</button>}
         </div>}
         </div>
       </div>
 
-      <div className="navbar-right">
-        <div className="profile">
-          <div className="profile-avatar">U</div>
-
-          <div className="profile-info">
-            <strong>User</strong>
-            <span>Citizen</span>
-          </div>
-
-        </div>
-      </div>
     </header>
   )
 }

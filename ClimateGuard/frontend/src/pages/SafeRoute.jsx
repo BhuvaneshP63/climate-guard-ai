@@ -6,7 +6,7 @@ import VoiceGuidance from "../components/VoiceGuidance";
 import { compareHealth } from "./routeComparison";
 import { useRef } from 'react';
 import TerrainScene from '../components/TerrainScene'
-import { localMatches } from '../services/geocodingApi'
+
 import { useLocationContext } from "../context/LocationContext";
 import "./TravelModes.css";
 import RoutePlaceInput from "../components/RoutePlaceInput";
@@ -189,8 +189,8 @@ export default function SafeRoute() {
     // --------------------------------------------------------
     const { location, setDeviceLocation } = useLocationContext();
     const liveFix = useRef(null);
-    const defaultStart = useMemo(() => location !== liveFix.current && !readPreferences().location && Number.isFinite(location.accuracy)
-        ? localMatches("Coimbatore")[0] : location, [location]);
+    const defaultStart = useMemo(() => location !== liveFix.current && !readPreferences().location && Number.isFinite(location?.accuracy)
+        ? null : location, [location]);
     const params = new URLSearchParams(window.location.search);
     const [startPlace, setStartPlace] = useState(params.get("start") ? null : defaultStart);
     const [stops, setStops] = useState([]);
@@ -198,6 +198,7 @@ export default function SafeRoute() {
     const [mapView,setMapView] = useState((import.meta.env.VITE_GOOGLE_MAPS_API_KEY) ? "Google road map" : "Road map");
     const [mode, setMode] = useState("car");
     const [navPosition, setNavPosition] = useState(null);
+    const [area,setArea] = useState(null);
     const [tracking, setTracking] = useState(false);
     const [pickingDestination, setPickingDestination] = useState(false);
     const [pickingStart, setPickingStart] = useState(false);
@@ -229,6 +230,8 @@ export default function SafeRoute() {
             if (!active || !Number.isFinite(coords.accuracy)) return;
             if (coords.accuracy > Math.max(20, bestAccuracy * 1.5) && Date.now() - acceptedAt < 30000) return;
             if (coords.accuracy > maxStartAccuracy) {
+                if (!acceptedAt) setArea(previous => previous && previous.accuracy <= coords.accuracy ? previous :
+                    {name:"Approximate area", latitude:coords.latitude, longitude:coords.longitude, accuracy:coords.accuracy});
                 coarseWarning = coarseLocationMessage(coords.accuracy) +
                     (acceptedAt ? " Keeping the last usable position." : " Waiting for a better reading.");
                 setGpsMessage(coarseWarning);
@@ -241,6 +244,7 @@ export default function SafeRoute() {
                 document.getElementById("journey-map")?.scrollIntoView({block:"start"});
             }
             acceptedAt = Date.now();
+            setArea(null);
             onFix.current(coords);
         }, error => {
             if (!active) return;
@@ -254,14 +258,14 @@ export default function SafeRoute() {
     useEffect(() => {
         if (previousDefault.current === defaultStart) return;
         previousDefault.current = defaultStart;
-        if (defaultStart === liveFix.current) return;
+        if (defaultStart && defaultStart === liveFix.current) return;
         setGpsMessage("");
         setTracking(false); resetPlan();
-        setStart(defaultStart.name);
+        setStart((defaultStart?.name || ""));
         setStartPlace(defaultStart);
         setRouteData(null); setSelectedRoute(null); setError("");
     }, [defaultStart]);
-    const [destinationPlace, setDestinationPlace] = useState(() => params.get("destination") ? null : localMatches("Saravanampatti")[0]);
+    const [destinationPlace, setDestinationPlace] = useState(null);
 
     // SEARCH INPUTS
     // --------------------------------------------------------
@@ -269,13 +273,13 @@ export default function SafeRoute() {
     const [
         start,
         setStart
-    ] = useState(params.get("start") || defaultStart.name);
+    ] = useState(params.get("start") || (defaultStart?.name || ""));
 
 
     const [
         destination,
         setDestination
-    ] = useState(params.get("destination") || "Saravanampatti");
+    ] = useState(params.get("destination") || "");
 
 
     // --------------------------------------------------------
@@ -505,23 +509,27 @@ export default function SafeRoute() {
     // SELECTED ROUTE COORDINATES
     // ========================================================
 
-    const devicePosition = useMemo(() => navPosition || (Number.isFinite(startPlace?.accuracy)
-        ? {point:[startPlace.latitude,startPlace.longitude],accuracy:startPlace.accuracy} : null),
-        [navPosition,startPlace]);
-    const pin = pickingStart ? "Pinned start" : pickingDestination ? "Pinned destination" : null;
+    const approximate = !startPlace && area && (tracking || pickingStart) ? area : null;
+    const estimate = approximate || startPlace;
+    const devicePosition = useMemo(() => navPosition || (Number.isFinite(estimate?.accuracy)
+        ? {point:[estimate.latitude,estimate.longitude],accuracy:estimate.accuracy} : null),
+        [navPosition,estimate]);
+    const pin = (pickingStart || (approximate && !pickingDestination)) ? "Pinned start" : pickingDestination ? "Pinned destination" : null;
     useEffect(() => {
         if (pin) document.getElementById("journey-map")?.scrollIntoView({block:"center"});
     }, [pin]);
     function choosePoint(place) {
         resetPlan();
-        if (pickingStart) {
+        if (pin === "Pinned start") {
+            setTracking(false); setArea(null);
+            liveFix.current = place; setDeviceLocation(place);
             setGpsMessage(""); setStart(place.name); setStartPlace(place); setPickingStart(false);
         } else {
             setDestination(place.name); setDestinationPlace(place); setPickingDestination(false);
         }
     }
-    const previewPath = useMemo(() => [startPlace || defaultStart, destinationPlace || startPlace || defaultStart]
-        .map(place => [place.longitude, place.latitude]), [startPlace, destinationPlace, defaultStart]);
+    const previewPath = useMemo(() => [estimate, destinationPlace].filter(Boolean)
+        .map(place => [place.longitude, place.latitude]), [estimate, destinationPlace]);
 
     const selectedCoordinates =
         useMemo(() => {
@@ -697,6 +705,7 @@ export default function SafeRoute() {
                             setGpsMessage(tracking ? "" : "Waiting for a location fix.");
                             setPickingStart(false); setPickingDestination(false);
                             if (!tracking) {
+                                setArea(null);
                                 if (["Street View","Place reviews","Public transit"].includes(mapView)) setMapView("Google road map");
                                 resetPlan();
                                 setStart("");
@@ -909,7 +918,7 @@ export default function SafeRoute() {
                                             "5px"
                                     }}
                                 >
-                                    {start} → {destination}
+                                    {[start,destination].filter(Boolean).join(" → ") || "Choose your journey"}
                                 </h2>
 
                             </div>
@@ -960,16 +969,16 @@ export default function SafeRoute() {
 
                             <div id="journey-map">
                               <MapExtras route={selectedRoute} view={mapView} setView={setMapView} previewPath={previewPath}/>
-                              {pin && <p role="status">Tap the map to set your {pickingStart ? "start" : "destination"}. <button className="pin-start" onClick={() => { setPickingStart(false); setPickingDestination(false); }}>Cancel</button></p>}
+                              {pin && <p role="status">{approximate && gpsMessage} Zoom in and tap the map to set your {pin === "Pinned start" ? "start" : "destination"}. <button className="pin-start" onClick={() => { if (approximate) { setTracking(false); setArea(null); setGpsMessage(""); } setPickingStart(false); setPickingDestination(false); }}>Cancel</button></p>}
                             </div>
                             {mapView !== "Road map" ?
                               <GooglePanel view={mapView} path={selectedRoute?.geometry.coordinates || previewPath}
                                 route={selectedRoute} name={destination} navPosition={devicePosition}
-                                pin={pin} onPin={choosePoint} /> :
+                                destinationOnly={!estimate && !!destinationPlace} pin={pin} onPin={choosePoint} /> :
                               !selectedRoute || pin ?
                               <LocationMap showSearch={false} pinLabel={pin} onPin={pin ? choosePoint : undefined}
-                                place={(pickingDestination && destinationPlace) || startPlace || defaultStart}
-                                destination={pin ? undefined : destinationPlace} /> : <MapContainer
+                                place={(pickingDestination && destinationPlace) || estimate || destinationPlace}
+                                destination={pin || !estimate ? undefined : destinationPlace} /> : <MapContainer
                                 center={
                                     mapCenter
                                 }

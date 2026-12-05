@@ -1,3 +1,4 @@
+import { useLocationContext } from "../../context/LocationContext"
 import Sidebar from './Sidebar'
 import TopNavbar from './TopNavbar'
 import { useState } from 'react'
@@ -6,6 +7,7 @@ import { Outlet, useLocation } from 'react-router-dom'
 
 function DashboardLayout() {
   const { pathname } = useLocation()
+  const { location } = useLocationContext()
   const showPlaceSearch = ['/history', '/help'].includes(pathname)
   const [sidebarOpen, setSidebarOpen] = useState(false)
 
@@ -18,7 +20,9 @@ function DashboardLayout() {
 
         <main className="main-content">
           {showPlaceSearch && <LocationMap />}
-          <Outlet />
+          {!location && ["/weather","/risk"].includes(pathname) ?
+            <section className="dashboard-card"><h1>{pathname === "/weather" ? "Weather" : "Risk Prediction"}</h1>
+              <p>Select a location to load the forecast.</p><LocationMap /></section> : <Outlet />}
         </main>
       </div>
     </div>

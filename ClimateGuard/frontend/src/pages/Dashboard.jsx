@@ -1,3 +1,4 @@
+import { useLocationContext } from "../context/LocationContext"
 import { readPreferences } from "../services/preferences"
 import TerrainScene from '../components/TerrainScene'
 import ActiveAlerts from '../components/dashboard/ActiveAlerts'
@@ -7,6 +8,7 @@ import { useNavigate } from 'react-router-dom'
 
 function Dashboard() {
   const { compact, alerts } = readPreferences()
+  const { location } = useLocationContext()
   const navigate = useNavigate()
 
   const tools = [
@@ -24,7 +26,7 @@ function Dashboard() {
       </header>
 
       <LocationMap toolbar />
-      {alerts && <ActiveAlerts />}
+      {location && alerts && <ActiveAlerts />}
 
       <h2 className="portal-section-title">Explore your area</h2>
       <section className="dashboard-tools-grid">

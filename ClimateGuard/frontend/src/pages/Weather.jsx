@@ -23,7 +23,7 @@ function Weather() {
     // Support both:
     //
     // 1. String:
-    //    "Coimbatore, Tamil Nadu"
+    //    "Selected location"
     //
     // 2. Object:
     //    {
@@ -45,7 +45,7 @@ function Weather() {
         )
         : (
             location ||
-            "Coimbatore, Tamil Nadu"
+            "Selected location"
         );
 
     const latitude = isObjectLocation
