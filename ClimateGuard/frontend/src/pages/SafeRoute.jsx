@@ -186,8 +186,9 @@ function getRiskColor(
 export default function SafeRoute() {
 
     // --------------------------------------------------------
-    const { location } = useLocationContext();
-    const defaultStart = useMemo(() => !readPreferences().location && Number.isFinite(location.accuracy)
+    const { location, setDeviceLocation } = useLocationContext();
+    const liveFix = useRef(null);
+    const defaultStart = useMemo(() => location !== liveFix.current && !readPreferences().location && Number.isFinite(location.accuracy)
         ? localMatches("Coimbatore")[0] : location, [location]);
     const params = new URLSearchParams(window.location.search);
     const [startPlace, setStartPlace] = useState(params.get("start") ? null : defaultStart);
@@ -221,9 +222,12 @@ export default function SafeRoute() {
             return;
         }
         let bestAccuracy = Infinity, acceptedAt = 0;
-        const id = geo.watchPosition(({coords}) => {
+        let latest = 0;
+        const id = geo.watchPosition(({coords,timestamp}) => {
+            if (timestamp < latest || Date.now() - timestamp > 30000) return;
             if (!active || !Number.isFinite(coords.accuracy)) return;
-            if (coords.accuracy > Math.max(30, bestAccuracy * 2) && Date.now() - acceptedAt < 30000) return;
+            if (coords.accuracy > Math.max(20, bestAccuracy * 1.5) && Date.now() - acceptedAt < 30000) return;
+            latest = timestamp;
             bestAccuracy = coords.accuracy;
             acceptedAt = Date.now();
             onFix.current(coords);
@@ -239,6 +243,8 @@ export default function SafeRoute() {
     useEffect(() => {
         if (previousDefault.current === defaultStart) return;
         previousDefault.current = defaultStart;
+        if (defaultStart === liveFix.current) return;
+        setGpsMessage("");
         setTracking(false); resetPlan();
         setStart(defaultStart.name);
         setStartPlace(defaultStart);
@@ -296,7 +302,9 @@ export default function SafeRoute() {
     useEffect(() => {
         onFix.current = coords => {
             const place = { name: "My location", latitude: coords.latitude, longitude: coords.longitude, accuracy: coords.accuracy };
-            setGpsMessage(coords.accuracy > 100 ? "Approximate device location. Pin your starting point for more precision." : "");
+            liveFix.current = { ...place, name: "My location · " + place.latitude.toFixed(6) + ", " + place.longitude.toFixed(6) };
+            setDeviceLocation(liveFix.current);
+            setGpsMessage(coords.accuracy > 30 ? "Approximate location. Waiting for a better reading. Enable precise location or pin your start." : "Device estimate updated.");
             setStart(place.name);
             setStartPlace(place);
             const last = lastRequest.current;
@@ -486,6 +494,9 @@ export default function SafeRoute() {
     // SELECTED ROUTE COORDINATES
     // ========================================================
 
+    const devicePosition = useMemo(() => navPosition || (Number.isFinite(startPlace?.accuracy)
+        ? {point:[startPlace.latitude,startPlace.longitude],accuracy:startPlace.accuracy} : null),
+        [navPosition,startPlace]);
     const pin = pickingStart ? "Pinned start" : pickingDestination ? "Pinned destination" : null;
     useEffect(() => {
         if (pin) document.getElementById("journey-map")?.scrollIntoView({block:"center"});
@@ -673,6 +684,7 @@ export default function SafeRoute() {
                         </div>
                         <div className="device-location"><button type="button" aria-pressed={tracking} onClick={() => {
                             setGpsMessage(tracking ? "" : "Waiting for a location fix.");
+                            setPickingStart(false); setPickingDestination(false);
                             setTracking(!tracking);
                         }}>{tracking ? "Stop live location" : "Use my current location"}</button>
                         <small role="status">{gpsMessage}</small></div>{Number.isFinite(startPlace?.accuracy) && <small className="gps-accuracy">Device accuracy: ±{Math.ceil(startPlace.accuracy)} m</small>}
@@ -935,7 +947,7 @@ export default function SafeRoute() {
                             </div>
                             {mapView !== "Road map" ?
                               <GooglePanel view={mapView} path={selectedRoute?.geometry.coordinates || previewPath}
-                                route={selectedRoute} name={destination} navPosition={navPosition}
+                                route={selectedRoute} name={destination} navPosition={devicePosition}
                                 pin={pin} onPin={choosePoint} /> :
                               !selectedRoute || pin ?
                               <LocationMap showSearch={false} pinLabel={pin} onPin={pin ? choosePoint : undefined}
@@ -1100,11 +1112,11 @@ export default function SafeRoute() {
 
                                 )}
 
-                                {navPosition && <>
-                                    <Circle center={navPosition.point} radius={navPosition.accuracy} interactive={false}
+                                {devicePosition && <>
+                                    <Circle center={devicePosition.point} radius={devicePosition.accuracy} interactive={false}
                                         pathOptions={{color:"#1778d4",weight:1,fillOpacity:0.10}} />
-                                    <CircleMarker center={navPosition.point} radius={8} pathOptions={{color:"white",fillColor:"#176bcc",fillOpacity:1}}>
-                                        <Popup>Device estimate · ±{Math.ceil(navPosition.accuracy)} m</Popup>
+                                    <CircleMarker center={devicePosition.point} radius={8} pathOptions={{color:"white",fillColor:"#176bcc",fillOpacity:1}}>
+                                        <Popup>Device estimate · ±{Math.ceil(devicePosition.accuracy)} m</Popup>
                                     </CircleMarker>
                                 </>}
                             </MapContainer>}

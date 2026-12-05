@@ -28,8 +28,9 @@ export default function DeviceLocation({ onSelect }) {
         latitude: best.latitude, longitude: best.longitude, accuracy: best.accuracy })
     }
     cancel.current = stop
-    timer = setTimeout(() => finish('No location fix. Retry or select a place.'), 15000)
-    id = geo.watchPosition(({coords}) => {
+    timer = setTimeout(() => finish('No location fix. Retry or select a place.'), 30000)
+    id = geo.watchPosition(({coords,timestamp}) => {
+      if (Date.now() - timestamp > 30000) return
       if (!active || !Number.isFinite(coords.accuracy)) return
       if (!best || coords.accuracy < best.accuracy) best = coords
       if (best.accuracy <= 20) finish('')

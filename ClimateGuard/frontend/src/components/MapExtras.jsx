@@ -26,9 +26,9 @@ export function GooglePanel({view, path, name, route, navPosition, pin, onPin}) 
     const [lat,lng] = navPosition.point;
     const center = {lat,lng};
     const maps = window.google.maps;
-    const radius = new maps.Circle({map:trafficMap,center,radius:navPosition.accuracy,
+    const radius = new maps.Circle({map:trafficMap,center,radius:navPosition.accuracy,clickable:false,
       strokeColor:"#1778d4",strokeWeight:1,fillColor:"#1778d4",fillOpacity:.12});
-    const dot = new maps.Marker({map:trafficMap,position:center,title:"Device estimate",
+    const dot = new maps.Marker({map:trafficMap,position:center,title:"Device estimate",clickable:false,zIndex:10000,
       icon:{path:maps.SymbolPath.CIRCLE,scale:8,fillColor:"#1778d4",fillOpacity:1,strokeColor:"white",strokeWeight:2}});
     return () => {radius.setMap(null);dot.setMap(null);};
   }, [trafficMap,navPosition]);
@@ -53,9 +53,15 @@ export function GooglePanel({view, path, name, route, navPosition, pin, onPin}) 
     if (!trafficMap) return;
     const bounds = new window.google.maps.LatLngBounds();
     for (const [x,y] of path) bounds.extend({lat:y,lng:x});
+    if (!route && navPosition && !pin) {
+      const [latitude,longitude] = navPosition.point;
+      const area = new window.google.maps.Circle({center:{lat:latitude,lng:longitude},radius:Math.max(100,navPosition.accuracy)});
+      trafficMap.fitBounds(area.getBounds(),32);
+      return;
+    }
     if (bounds.getNorthEast().equals(bounds.getSouthWest())) trafficMap.setCenter(bounds.getCenter());
     else trafficMap.fitBounds(bounds,32);
-  }, [trafficMap,path]);
+  }, [trafficMap,path,route,pin]);
 
   useEffect(() => {
     if (!trafficMap || !pin) return;
@@ -137,7 +143,7 @@ export function GooglePanel({view, path, name, route, navPosition, pin, onPin}) 
     return ()=>{ active=false; panorama?.setVisible(false); transitLine?.setMap(null); layer?.setMap(null); };
   },[trafficMap,view,path,name,lat,lng,pin]);
   if (!key) return <p>Google Maps integration requires a configured browser API key.</p>;
-  return <><div className="provider-map" ref={host}/><p role="status">{status}</p>{view === "Place reviews" && place && <section>
+  return <><div className="provider-map" ref={host}/>{navPosition && <small>Blue dot and shaded circle show the device estimate (±{Math.ceil(navPosition.accuracy)} m). Green marks the route start.</small>}<p role="status">{status}</p>{view === "Place reviews" && place && <section>
     <a href={place.googleMapsURI} target="_blank" rel="noreferrer">{place.displayName} · Google Maps</a>
     {place.attributions?.map((a,i)=><p key={i}>{a.provider}</p>)}
     {place.reviews?.map((r,i)=><article key={i}><strong><a href={r.authorAttribution?.uri}>{r.authorAttribution?.displayName}</a> · {r.rating}/5</strong><p>{r.text}</p></article>)}

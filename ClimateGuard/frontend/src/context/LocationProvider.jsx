@@ -24,6 +24,7 @@ function loadSavedLocation() {
                 typeof parsed === "object" &&
                 parsed.name
             ) {
+                if (Number.isFinite(parsed.accuracy)) return DEFAULT_LOCATION;
                 return {
                     name: parsed.name,
                     accuracy: parsed.accuracy,
@@ -108,6 +109,7 @@ export function LocationProvider({ children }) {
 
         setLocation(normalizedLocation);
 
+        if (Number.isFinite(normalizedLocation.accuracy)) return;
         localStorage.setItem(
             "climateguard-location",
             JSON.stringify(normalizedLocation)
@@ -122,6 +124,7 @@ export function LocationProvider({ children }) {
             value={{
                 location,
 
+                setDeviceLocation: setLocation,
                 // New/current name
                 updateLocation,
 
