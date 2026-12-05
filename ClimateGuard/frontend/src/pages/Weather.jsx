@@ -12,7 +12,10 @@ import useWeather from "../hooks/useWeather";
 import { useLocation } from "../context/LocationContext";
 import LocationMap from "../components/LocationMap";
 
+import { readPreferences, formatTemperature } from "../services/preferences";
+
 function Weather() {
+    const { unit } = readPreferences();
 
     const { location } = useLocation();
 
@@ -182,7 +185,7 @@ function Weather() {
                                 </span>
 
                                 <strong>
-                                    {weather.temperature}°C
+                                    {formatTemperature(weather.temperature, unit)}
                                 </strong>
 
                             </div>
@@ -310,7 +313,7 @@ function Weather() {
                                 </span>
 
                                 <strong>
-                                    {weather.feelsLike == null ? "Unavailable" : weather.feelsLike + "°C"}
+                                    {formatTemperature(weather.feelsLike, unit)}
                                 </strong>
 
                             </div>
@@ -346,7 +349,7 @@ function Weather() {
                             show a temperature of{" "}
 
                             <strong>
-                                {weather.temperature}°C
+                                {formatTemperature(weather.temperature, unit)}
                             </strong>
 
                             , humidity of{" "}

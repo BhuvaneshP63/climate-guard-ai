@@ -16,7 +16,7 @@ function googleMaps() {
   return loading;
 }
 
-export function GooglePanel({view, path, name, route, navPosition}) {
+export function GooglePanel({view, path, name, route, navPosition, pin, onPin}) {
   const host = useRef(null);
   const [status,setStatus] = useState("");
   const [place,setPlace] = useState(null);
@@ -33,25 +33,88 @@ export function GooglePanel({view, path, name, route, navPosition}) {
     return () => {radius.setMap(null);dot.setMap(null);};
   }, [trafficMap,navPosition]);
   const [lng,lat] = path.at(-1);
+  const pinHandler = useRef(onPin);
+  useEffect(() => { pinHandler.current = onPin; }, [onPin]);
+
   useEffect(() => {
-    if (!key || !["Google road map","Satellite","Traffic","Place reviews"].includes(view)) return;
-    let active=true, layer, clearRoute;
-    setStatus("Loading…"); setPlace(null);
-    async function load() {
-      const maps=await googleMaps();
+    let active = true;
+    googleMaps().then(async maps => {
+      const { Map } = await maps.importLibrary("maps");
       if (!active) return;
-      if (["Google road map","Satellite","Traffic"].includes(view)) {
-        const {Map,TrafficLayer}=await maps.importLibrary("maps");
+      setTrafficMap(new Map(host.current, {
+        zoom:13, gestureHandling:"greedy", mapTypeControl:false, streetViewControl:false,
+        clickableIcons:false
+      }));
+    }).catch(() => { if (active) setStatus("Google Maps could not load. Select Road map to retry with OpenStreetMap."); });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    if (!trafficMap) return;
+    const bounds = new window.google.maps.LatLngBounds();
+    for (const [x,y] of path) bounds.extend({lat:y,lng:x});
+    if (bounds.getNorthEast().equals(bounds.getSouthWest())) trafficMap.setCenter(bounds.getCenter());
+    else trafficMap.fitBounds(bounds,32);
+  }, [trafficMap,path]);
+
+  useEffect(() => {
+    if (!trafficMap || !pin) return;
+    const [x,y] = pin === "Pinned start" ? path[0] : path.at(-1);
+    trafficMap.setCenter({lat:y,lng:x});
+    trafficMap.setZoom(17);
+    trafficMap.setOptions({draggableCursor:"crosshair"});
+    const listener = trafficMap.addListener("click", ({latLng}) => {
+      const latitude = latLng.lat(), longitude = latLng.lng();
+      pinHandler.current({latitude,longitude,name:pin+" · "+latitude.toFixed(6)+", "+longitude.toFixed(6)});
+    });
+    return () => { listener.remove(); trafficMap.setOptions({draggableCursor:null}); };
+  }, [trafficMap,pin,path]);
+
+  const transit = view === "Public transit";
+  useEffect(() => {
+    if (trafficMap && !pin) return addRouteOverlays(window.google.maps,trafficMap,path,transit ? null : route);
+  }, [trafficMap,path,route,pin,transit]);
+
+  useEffect(() => {
+    if (!trafficMap) return;
+    let active=true, layer, panorama, transitLine;
+    setStatus(""); setPlace(null);
+    const map = trafficMap;
+    const maps = window.google.maps;
+    if (view === "Satellite") map.setMapTypeId("hybrid");
+    if (view === "Google road map") map.setMapTypeId("roadmap");
+    async function load() {
+      if (pin) return;
+      if (view === "Street View") {
+        setStatus("Finding nearby street imagery…");
+        const {StreetViewService} = await maps.importLibrary("streetView");
+        const {data} = await new StreetViewService().getPanorama({location:{lat,lng}, radius:500});
         if (!active) return;
-        const map=new Map(host.current,{center:{lat,lng},zoom:13,mapTypeId:view==="Satellite"?"hybrid":"roadmap",gestureHandling:"greedy"});
-        const bounds=new maps.LatLngBounds();
-        for (const [x,y] of path) bounds.extend({lat:y,lng:x});
-        if (!bounds.getNorthEast().equals(bounds.getSouthWest())) map.fitBounds(bounds);
-        clearRoute = addRouteOverlays(maps,map,path,route);
-        setTrafficMap(map);
-        if (view==="Traffic") { layer=new TrafficLayer(); layer.setMap(map); }
+        panorama = map.getStreetView();
+        panorama.setPano(data.location.pano);
+        panorama.setVisible(true);
+        setStatus("");
+      } else if (view !== "Place reviews") {
+        if (view === "Public transit") {
+          layer = new maps.TransitLayer();
+          layer.setMap(map);
+          setStatus("Looking for a public transit itinerary…");
+          const {Route} = await maps.importLibrary("routes");
+          const [x,y] = path[0];
+          const {routes} = await Route.computeRoutes({origin:{lat:y,lng:x},destination:{lat,lng},travelMode:"TRANSIT",fields:["path","legs"]});
+          if (!active) return;
+          const trip = routes[0];
+          if (!trip) { setStatus("No scheduled transit route returned for these endpoints."); return; }
+          transitLine = new maps.Polyline({map,path:trip.path,strokeColor:"#176ac0",strokeWeight:5});
+          const lines = trip.legs.flatMap(leg => leg.steps || []).map(step => step.transitDetails?.transitLine).filter(Boolean);
+          setStatus(lines.map(line => line.shortName || line.name).filter(Boolean).join(" → ") || "Public transit itinerary shown.");
+          return;
+        }
+
+        if (view==="Traffic") { layer=new maps.TrafficLayer(); layer.setMap(map); }
         setStatus(view==="Traffic" ? "Traffic colours appear where Google has coverage." : "");
       } else {
+        setStatus("Looking up destination reviews…");
         const {Place}=await maps.importLibrary("places");
         const {places}=await Place.searchByText({textQuery:name,fields:["displayName","location","id"],locationBias:{center:{lat,lng},radius:500},maxResultCount:1});
         if (!active) return;
@@ -64,24 +127,21 @@ export function GooglePanel({view, path, name, route, navPosition}) {
         setPlace(match); setStatus(match.reviews?.length ? "" : "No reviews returned for this place.");
       }
     }
-    load().catch(()=>{if(active)setStatus("Map provider unavailable. Select Road map to continue.");});
-    return ()=>{ active=false; clearRoute?.(); layer?.setMap(null); setTrafficMap(null); };
-  },[view,path,name,lat,lng,route]);
+    load().catch(error => {
+      if (!active) return;
+      if (view === "Public transit") setStatus("Scheduled itinerary unavailable. Check Routes API access and local transit coverage.");
+      else if (view === "Street View") setStatus(String(error).includes("ZERO_RESULTS") ? "No Street View panorama within 500 m of this destination." : "Street View imagery could not be loaded for this destination.");
+      else if (view === "Place reviews") setStatus("Google place reviews could not be loaded. Check Places API (New) access for this website.");
+      else setStatus("Map provider unavailable. Select Road map to continue.");
+    });
+    return ()=>{ active=false; panorama?.setVisible(false); transitLine?.setMap(null); layer?.setMap(null); };
+  },[trafficMap,view,path,name,lat,lng,pin]);
   if (!key) return <p>Google Maps integration requires a configured browser API key.</p>;
-  if (["Google road map","Satellite","Traffic"].includes(view)) return <><div className="provider-map" ref={host}/><p role="status">{status}</p></>;
-  if (view==="Place reviews") return <><p role="status">{status}</p>{place && <section>
+  return <><div className="provider-map" ref={host}/><p role="status">{status}</p>{view === "Place reviews" && place && <section>
     <a href={place.googleMapsURI} target="_blank" rel="noreferrer">{place.displayName} · Google Maps</a>
     {place.attributions?.map((a,i)=><p key={i}>{a.provider}</p>)}
     {place.reviews?.map((r,i)=><article key={i}><strong><a href={r.authorAttribution?.uri}>{r.authorAttribution?.displayName}</a> · {r.rating}/5</strong><p>{r.text}</p></article>)}
   </section>}</>;
-  const point=([x,y])=>[y,x].join(",");
-  const params=new URLSearchParams({key});
-  const endpoint={Satellite:"view","Street View":"streetview","Public transit":"directions"}[view];
-  if(view==="Satellite"){params.set("center",point(path.at(-1)));params.set("zoom","16");params.set("maptype","satellite");}
-  if(view==="Street View")params.set("location",point(path.at(-1)));
-  if(view==="Public transit"){params.set("origin",point(path[0]));params.set("destination",point(path.at(-1)));params.set("mode","transit");}
-  return <><iframe title={view} className="provider-map" referrerPolicy="strict-origin-when-cross-origin" src={"https://www.google.com/maps/embed/v1/"+endpoint+"?"+params}/>
-    {view==="Public transit" && <small>Transit searches between the endpoints. Availability depends on local schedules.</small>}</>;
 }
 
 export default function MapExtras({route,previewPath,view,setView}) {

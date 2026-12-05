@@ -1,3 +1,4 @@
+import { readPreferences } from "../services/preferences";
 import MapExtras, { GooglePanel } from "../components/MapExtras";
 import LocationMap from "../components/LocationMap";
 import VoiceGuidance from "../components/VoiceGuidance";
@@ -185,7 +186,9 @@ function getRiskColor(
 export default function SafeRoute() {
 
     // --------------------------------------------------------
-    const { location: defaultStart } = useLocationContext();
+    const { location } = useLocationContext();
+    const defaultStart = useMemo(() => !readPreferences().location && Number.isFinite(location.accuracy)
+        ? localMatches("Coimbatore")[0] : location, [location]);
     const params = new URLSearchParams(window.location.search);
     const [startPlace, setStartPlace] = useState(params.get("start") ? null : defaultStart);
     const [stops, setStops] = useState([]);
@@ -483,6 +486,18 @@ export default function SafeRoute() {
     // SELECTED ROUTE COORDINATES
     // ========================================================
 
+    const pin = pickingStart ? "Pinned start" : pickingDestination ? "Pinned destination" : null;
+    useEffect(() => {
+        if (pin) document.getElementById("journey-map")?.scrollIntoView({block:"center"});
+    }, [pin]);
+    function choosePoint(place) {
+        resetPlan();
+        if (pickingStart) {
+            setGpsMessage(""); setStart(place.name); setStartPlace(place); setPickingStart(false);
+        } else {
+            setDestination(place.name); setDestinationPlace(place); setPickingDestination(false);
+        }
+    }
     const previewPath = useMemo(() => [startPlace || defaultStart, destinationPlace || startPlace || defaultStart]
         .map(place => [place.longitude, place.latitude]), [startPlace, destinationPlace, defaultStart]);
 
@@ -611,7 +626,6 @@ export default function SafeRoute() {
                             if (start.trim() && destination.trim()) handleCalculateRoute(null, startPlace, value);
                         }}>{label}</button>)}
                 </div>
-                <MapExtras route={selectedRoute} view={mapView} setView={setMapView} previewPath={previewPath} />
                 <form
                     onSubmit={
                         handleCalculateRoute
@@ -666,10 +680,6 @@ export default function SafeRoute() {
                             setPickingDestination(false); setPickingStart(!pickingStart);
                             if (!pickingStart) setTracking(false);
                         }}><MapPin size={16} aria-hidden="true" />{pickingStart ? "Cancel pin selection" : "Pin my starting point"}</button>
-                        {pickingStart && <div><small>Zoom in and tap your starting point on the map.</small>
-                            <LocationMap showSearch={false} place={startPlace || defaultStart} onPin={place => {
-                                resetPlan(); setGpsMessage(""); setStart(place.name); setStartPlace(place); setPickingStart(false);
-                            }}/></div>}
 
 
                     </div>
@@ -717,10 +727,6 @@ export default function SafeRoute() {
                         <button type="button" className="pin-start" aria-expanded={pickingDestination} onClick={() => {
                             setPickingStart(false); setPickingDestination(!pickingDestination);
                         }}><MapPin size={16} aria-hidden="true" />{pickingDestination ? "Cancel pin selection" : "Pin destination"}</button>
-                        {pickingDestination && <div><small>Zoom in and tap your destination.</small>
-                            <LocationMap showSearch={false} pinLabel="Pinned destination" place={destinationPlace || startPlace || defaultStart} onPin={place => {
-                                resetPlan(); setDestination(place.name); setDestinationPlace(place); setPickingDestination(false);
-                            }}/></div>}
                     </div>
 
 
@@ -816,12 +822,6 @@ export default function SafeRoute() {
                 MAP + SUMMARY
             ================================================= */}
 
-            {!selectedRoute && !pickingStart && !pickingDestination && (mapView === "Road map" ?
-                <LocationMap showSearch={false} place={startPlace || defaultStart} destination={destinationPlace} /> :
-                <GooglePanel key={mapView} view={mapView} path={previewPath} name={destination} />)}
-
-            {selectedRoute && (
-
                 <section className="route-results"
                     style={{
                         display: "grid",
@@ -830,7 +830,7 @@ export default function SafeRoute() {
                     }}
                 >
 
-                    <section className="trip-summary dashboard-card" aria-label="Selected route trip summary">
+                    {selectedRoute && <section className="trip-summary dashboard-card" aria-label="Selected route trip summary">
                         <dl>{[
                             ["Distance", selectedRoute.distanceKm + " km"],
                             ["Estimated time", Math.round(selectedRoute.durationMinutes) + " min"],
@@ -841,7 +841,7 @@ export default function SafeRoute() {
                             ["Three-day forecast coverage", Number.isInteger(selectedRoute.sampledCheckpoints) ? selectedRoute.assessedCheckpoints + " of " + selectedRoute.sampledCheckpoints + " checkpoints" : "Unknown"],
                         ].map(([label,value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
                         <VoiceGuidance route={selectedRoute} onPosition={setNavPosition} />
-                    </section>
+                    </section>}
                     {/* =================================================
                         MAP
                     ================================================= */}
@@ -849,6 +849,7 @@ export default function SafeRoute() {
                     <div
                         className="dashboard-card"
                         style={{
+                            gridColumn: selectedRoute ? undefined : "1 / -1",
                             padding: "12px",
                             minWidth: 0
                         }}
@@ -920,7 +921,7 @@ export default function SafeRoute() {
                         <div
                             style={{
                                 width: "100%",
-                                height: "560px",
+                                height: "auto",
                                 overflow:
                                     "hidden",
                                 borderRadius:
@@ -928,7 +929,18 @@ export default function SafeRoute() {
                             }}
                         >
 
-                            {pickingStart || pickingDestination ? null : mapView !== "Road map" ? <GooglePanel key={mapView} view={mapView} path={selectedRoute.geometry.coordinates} route={selectedRoute} name={destination} navPosition={navPosition}/> : <MapContainer
+                            <div id="journey-map">
+                              <MapExtras route={selectedRoute} view={mapView} setView={setMapView} previewPath={previewPath}/>
+                              {pin && <p role="status">Tap the map to set your {pickingStart ? "start" : "destination"}. <button className="pin-start" onClick={() => { setPickingStart(false); setPickingDestination(false); }}>Cancel</button></p>}
+                            </div>
+                            {mapView !== "Road map" ?
+                              <GooglePanel view={mapView} path={selectedRoute?.geometry.coordinates || previewPath}
+                                route={selectedRoute} name={destination} navPosition={navPosition}
+                                pin={pin} onPin={choosePoint} /> :
+                              !selectedRoute || pin ?
+                              <LocationMap showSearch={false} pinLabel={pin} onPin={pin ? choosePoint : undefined}
+                                place={(pickingDestination && destinationPlace) || startPlace || defaultStart}
+                                destination={pin ? undefined : destinationPlace} /> : <MapContainer
                                 center={
                                     mapCenter
                                 }
@@ -940,7 +952,7 @@ export default function SafeRoute() {
                                     width:
                                         "100%",
                                     height:
-                                        "100%"
+                                        "560px"
                                 }}
                             >
 
@@ -1097,7 +1109,7 @@ export default function SafeRoute() {
                                 </>}
                             </MapContainer>}
 
-                            {["Road map","Traffic"].includes(mapView) && !pickingStart && !pickingDestination && <p className="route-legend">Green: mapped road start · Blue: forecast checkpoints · Red: destination</p>}
+                            {selectedRoute && !["Public transit","Street View"].includes(mapView) && !pickingStart && !pickingDestination && <p className="route-legend">Green: mapped road start · Blue: forecast checkpoints · Red: destination</p>}
 
                         </div>
 
@@ -1105,8 +1117,8 @@ export default function SafeRoute() {
 
 
                     {/* =================================================
-                        SUMMARY
-                    ================================================= */}
+                        SUMMARY */}
+                    {selectedRoute && (
 
                     <div
                         className="dashboard-card"
@@ -1186,9 +1198,8 @@ export default function SafeRoute() {
 
                     </div>
 
+                )}
                 </section>
-
-            )}
 
 
             {/* =================================================

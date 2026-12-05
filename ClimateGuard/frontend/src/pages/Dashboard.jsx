@@ -1,3 +1,4 @@
+import { readPreferences } from "../services/preferences"
 import TerrainScene from '../components/TerrainScene'
 import ActiveAlerts from '../components/dashboard/ActiveAlerts'
 import LocationMap from '../components/LocationMap'
@@ -5,6 +6,7 @@ import { ArrowRight, CloudSun, Route, TriangleAlert } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 
 function Dashboard() {
+  const { compact, alerts } = readPreferences()
   const navigate = useNavigate()
 
   const tools = [
@@ -15,14 +17,14 @@ function Dashboard() {
 
   return (
     <div className="dashboard-page">
-      <header className="portal-heading">
+      <header className="portal-heading" style={compact ? {minHeight:0,padding:16} : undefined}>
         <div className="terrain-intro"><h1>Climate dashboard</h1><p>Explore local forecasts and compare routes across Tamil Nadu.</p>
         <button type="button" className="portal-route" onClick={() => navigate('/route')}><Route size={18}/> Plan a route</button></div>
-        <TerrainScene />
+        {!compact && <TerrainScene />}
       </header>
 
       <LocationMap toolbar />
-      <ActiveAlerts />
+      {alerts && <ActiveAlerts />}
 
       <h2 className="portal-section-title">Explore your area</h2>
       <section className="dashboard-tools-grid">
