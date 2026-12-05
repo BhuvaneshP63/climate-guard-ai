@@ -83,3 +83,42 @@
 @container (max-width: 640px) {
   .main-content .location-toolbar-map .place-picker { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* ClimateGuard's shared blue and teal palette. */
+:root, .dashboard-layout {
+  --primary: #5eead4;
+  --primary-dark: #14b8a6;
+  --primary-light: #99f6e4;
+  --bg-primary: #0b172a;
+  --bg-secondary: #122238;
+  --bg-card: #172a40;
+  --panel-top: #1e354e;
+  --panel-base: var(--bg-card);
+  --panel-edge: #38536c;
+  --text-primary: #f1f5f9;
+  --text-secondary: #b6c5d6;
+  --risk-low: #4ade80;
+  --risk-moderate: #facc15;
+  --risk-high: #fb923c;
+  --risk-critical: #f87171;
+}
+.dashboard-layout .main-content {
+  background: radial-gradient(ellipse at top right, #132e46, transparent 42rem), var(--bg-primary);
+}
+.dashboard-layout .sidebar { background: var(--bg-card); }
+.dashboard-layout .main-content .page-heading,
+.dashboard-layout .portal-heading,
+.main-content .location-toolbar-map .place-picker {
+  background: linear-gradient(115deg, #172a40 35%, #164452);
+  border-color: var(--panel-edge);
+}
+.dashboard-layout .nav-item.active {
+  color: var(--primary-light);
+  background: #173f50;
+  box-shadow: inset 3px 0 var(--primary);
+}
+.dashboard-layout .main-content :is(.route-submit,.portal-route,.travel-modes button.active) {
+  background: var(--primary);
+  color: #082b33;
+}
+.dashboard-layout :is(button,a,input,select):focus-visible { outline-color: var(--primary); }

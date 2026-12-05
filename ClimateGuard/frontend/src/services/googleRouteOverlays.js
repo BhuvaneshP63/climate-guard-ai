@@ -15,7 +15,8 @@ export function addRouteOverlays(maps, map, path, route) {
     overlays.push(item);
   }
   if (route) {
-    overlays.push(new maps.Polyline({map,path:points,strokeColor:"#5044c7",strokeOpacity:.9,strokeWeight:5}));
+    overlays.push(new maps.Polyline({map, path: points, strokeColor: "#ffffff", strokeWeight: 8, clickable: false, zIndex: 1}));
+    overlays.push(new maps.Polyline({map, path: points, strokeColor: "#2563eb", strokeWeight: 5, zIndex: 2}));
     for (const [i,p] of (route.riskPoints || []).entries()) {
       marker({lat:p.latitude,lng:p.longitude},"#365ca1",
         `Checkpoint ${i+1} · Heat: ${p.heatRisk} · Flood: ${p.floodRisk} · Peak daily rain: ${p.maxRainfall ?? "unknown"} mm`);
