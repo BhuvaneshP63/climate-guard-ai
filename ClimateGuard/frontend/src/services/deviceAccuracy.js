@@ -10,6 +10,7 @@ export function watchFreshLocation(geo, onReading, onError) {
   const options = { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 };
   let active = true;
   let precise = false;
+  let fallbackRequested = false;
   let latest = 0;
   function receive(position) {
     const { coords, timestamp } = position;
@@ -24,6 +25,13 @@ export function watchFreshLocation(geo, onReading, onError) {
   function fail(error) {
     if (!active) return;
     if (error.code === 1) stop();
+    else if (!fallbackRequested && !precise) {
+      fallbackRequested = true;
+      // A device can have a network position even when its GPS provider is unavailable.
+      geo.getCurrentPosition(receive, fallbackError => {
+        if (fallbackError.code === 1) fail(fallbackError);
+      }, { enableHighAccuracy: false, maximumAge: 0, timeout: 8000 });
+    }
     onError(error);
   }
   const timers = [];

@@ -225,6 +225,11 @@ export default function SafeRoute() {
         }
         let bestAccuracy = Infinity, acceptedAt = 0;
         let latest = 0, coarseWarning = "";
+        const deadline = setTimeout(() => {
+            if (!active || acceptedAt || coarseWarning) return;
+            setTracking(false);
+            setGpsMessage("No position received. Enable device Location Services and allow location for this site, then retry or pin your start.");
+        }, 25000);
         const stop = watchFreshLocation(geo, ({coords,timestamp}) => {
             if (timestamp < latest || Date.now() - timestamp > 30000) return;
             if (!active || !Number.isFinite(coords.accuracy)) return;
@@ -250,9 +255,11 @@ export default function SafeRoute() {
             if (!active) return;
             setGpsMessage(error.code === 1 ? "Allow Location in this site’s browser permissions, then retry or pin your start." : "Device location unavailable. Check device location settings, retry, or pin your start.");
             if (error.code === 1) setTracking(false);
-            else setGpsMessage(coarseWarning || "Waiting for a device location. Tracking is still active. You can also pin your start.");
+            else setGpsMessage(coarseWarning || (error.code === 2
+                ? "Your device reports location unavailable. Check device Location Services and browser permission."
+                : "Location request timed out. Trying another device reading."));
         });
-        return () => { active = false; stop(); };
+        return () => { active = false; clearTimeout(deadline); stop(); };
     }, [tracking]);
     const previousDefault = useRef(defaultStart);
     useEffect(() => {
