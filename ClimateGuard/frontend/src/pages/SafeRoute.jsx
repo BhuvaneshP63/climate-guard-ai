@@ -1,3 +1,4 @@
+import { recordJourney } from "../services/routeHistory";
 import JourneyLibrary, { sharedJourney } from "../components/JourneyLibrary";
 import { watchFreshLocation, maxStartAccuracy, coarseLocationMessage } from "../services/deviceAccuracy";
 import { readPreferences } from "../services/preferences";
@@ -443,6 +444,7 @@ export default function SafeRoute() {
 
 
             if (id !== requestId.current) return;
+            if (event) recordJourney(cleanStart, cleanDestination, travelMode);
             setRouteData(data);
 
             setSelectedRoute(
