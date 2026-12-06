@@ -1,3 +1,4 @@
+import JourneyLibrary, { sharedJourney } from "../components/JourneyLibrary";
 import { watchFreshLocation, maxStartAccuracy, coarseLocationMessage } from "../services/deviceAccuracy";
 import { readPreferences } from "../services/preferences";
 import MapExtras, { GooglePanel } from "../components/MapExtras";
@@ -191,12 +192,13 @@ export default function SafeRoute() {
     const liveFix = useRef(null);
     const defaultStart = useMemo(() => location !== liveFix.current && !readPreferences().location && Number.isFinite(location?.accuracy)
         ? null : location, [location]);
+    const [shared] = useState(sharedJourney);
     const params = new URLSearchParams(window.location.search);
-    const [startPlace, setStartPlace] = useState(params.get("start") ? null : defaultStart);
-    const [stops, setStops] = useState([]);
-    const stopId = useRef(0);
+    const [startPlace, setStartPlace] = useState(shared ? shared.start.place : params.get("start") ? null : defaultStart);
+    const [stops, setStops] = useState(() => shared?.stops.map((stop,i) => ({...stop,id:i+1})) || []);
+    const stopId = useRef(stops.length);
     const [mapView,setMapView] = useState((import.meta.env.VITE_GOOGLE_MAPS_API_KEY) ? "Google road map" : "Road map");
-    const [mode, setMode] = useState("car");
+    const [mode, setMode] = useState(shared?.mode || "car");
     const [navPosition, setNavPosition] = useState(null);
     const [area,setArea] = useState(null);
     const [tracking, setTracking] = useState(false);
@@ -272,7 +274,7 @@ export default function SafeRoute() {
         setStartPlace(defaultStart);
         setRouteData(null); setSelectedRoute(null); setError("");
     }, [defaultStart]);
-    const [destinationPlace, setDestinationPlace] = useState(null);
+    const [destinationPlace, setDestinationPlace] = useState(shared?.destination.place || null);
 
     // SEARCH INPUTS
     // --------------------------------------------------------
@@ -280,13 +282,13 @@ export default function SafeRoute() {
     const [
         start,
         setStart
-    ] = useState(params.get("start") || (defaultStart?.name || ""));
+    ] = useState(shared?.start.name || params.get("start") || (defaultStart?.name || ""));
 
 
     const [
         destination,
         setDestination
-    ] = useState(params.get("destination") || "");
+    ] = useState(shared?.destination.name || params.get("destination") || "");
 
 
     // --------------------------------------------------------
@@ -855,6 +857,10 @@ export default function SafeRoute() {
                         }}>Reverse journey</button>
                     </div>
                 </form>
+                  <JourneyLibrary journey={{mode, start: {name:start, place:startPlace && {latitude:startPlace.latitude,longitude:startPlace.longitude}},
+                    destination:{name:destination,place:destinationPlace && {latitude:destinationPlace.latitude,longitude:destinationPlace.longitude}},
+                    stops:stops.map(s => ({name:s.name,place:s.place && {latitude:s.place.latitude,longitude:s.place.longitude}}))}}/>
+
                 {error && <div className="route-feedback" role="alert">
                     <AlertTriangle size={18} aria-hidden="true" /><span>{error}</span>
                 </div>}
@@ -1061,7 +1067,8 @@ export default function SafeRoute() {
                                         <Popup>
                                             <strong>Forecast checkpoint {index + 1}</strong><br />
                                             Heat: {point.heatRisk} · Flood: {point.floodRisk}<br />
-                                            Peak apparent temperature: {point.maxTemperature} °C<br />
+                                            Forecast source: {point.forecastSource || "Open-Meteo"}<br />
+                                            Peak {point.temperatureMetric || "apparent temperature"}: {point.maxTemperature} °C<br />
                                             Peak daily rain: {point.maxRainfall} mm
                                         </Popup>
                                     </CircleMarker>

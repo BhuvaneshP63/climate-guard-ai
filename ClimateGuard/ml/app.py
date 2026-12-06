@@ -69,10 +69,42 @@ def peak(data, key):
 
 def assess_risk_from_coordinates(latitude, longitude):
     params = dict(latitude=latitude, longitude=longitude, forecast_days=3)
-    weather = fetch(WEATHER, dict(params, timezone="auto",
-                    daily="apparent_temperature_max,precipitation_sum"))
-    temp = peak(weather, "apparent_temperature_max")
-    rain = peak(weather, "precipitation_sum")
+    source = "Open-Meteo"
+    metric = "apparent temperature"
+    try:
+        weather = fetch(WEATHER, dict(params, timezone="auto",
+                        daily="apparent_temperature_max,precipitation_sum"))
+        temp = peak(weather, "apparent_temperature_max")
+        rain = peak(weather, "precipitation_sum")
+    except AssessmentError:
+        # Use three complete 24-hour windows from the next forecast hour.
+        from datetime import datetime, timezone, timedelta
+        source = "MET Norway"
+        metric = "air temperature"
+        response = fetch("https://api.met.no/weatherapi/locationforecast/2.0/compact",
+                         dict(lat=round(latitude, 4), lon=round(longitude, 4)),
+                         headers={"User-Agent": "ClimateGuard/1.0 github.com/BhuvaneshP63/climate-guard-ai"})
+        now = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0)
+        now += timedelta(hours=(-now.hour) % 6)
+        forecast = {entry.get("time"): entry.get("data", {}) for entry in
+                    response.get("properties", {}).get("timeseries", [])}
+        temperatures, rainfall = [], []
+        hour = 0
+        while hour < 72:
+            stamp = (now + timedelta(hours=hour)).strftime("%Y-%m-%dT%H:00:00Z")
+            entry = forecast.get(stamp, {})
+            span = 6 if hour % 6 == 0 and "next_6_hours" in entry else 1
+            period = entry.get(f"next_{span}_hours", {}).get("details", {})
+            value = period.get("air_temperature_max", entry.get("instant", {}).get("details", {}).get("air_temperature"))
+            amount = period.get("precipitation_amount")
+            if not all(type(n) in (float, int) and isfinite(n) for n in (value, amount)):
+                raise AssessmentError("Incomplete backup weather forecast")
+            temperatures.append(value)
+            rainfall.append((hour, amount))
+            hour += span
+        temp = max(temperatures)
+        rain = max(sum(amount for hour, amount in rainfall if start <= hour < start + 24)
+                   for start in (0, 24, 48))
     if temp is None or rain is None:
         raise AssessmentError("Incomplete weather forecast")
     try:
@@ -84,7 +116,7 @@ def assess_risk_from_coordinates(latitude, longitude):
     if river is not None and river > 250:
         flood = max(flood, 3 if river > 500 else 2)
     return dict(latitude=round(latitude, 6), longitude=round(longitude, 6),
-                maxTemperature=round(temp, 2), maxRainfall=round(rain, 2),
+                forecastSource=source, temperatureMetric=metric, maxTemperature=round(temp, 2), maxRainfall=round(rain, 2),
                 riverDischarge=round(river, 2) if river is not None else None,
                 heatRisk=LEVELS[heat], floodRisk=LEVELS[flood],
                 climateScore=round(0.6 * SCORES[flood] + 0.4 * SCORES[heat], 2))
