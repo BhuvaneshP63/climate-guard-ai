@@ -20,6 +20,7 @@ export function GooglePanel({view, path, name, route, navPosition, pin, onPin, d
   const host = useRef(null);
   const [status,setStatus] = useState("");
   const [place,setPlace] = useState(null);
+  const [transitSteps, setTransitSteps] = useState([]);
   const [trafficMap,setTrafficMap] = useState(null);
   useEffect(() => {
     if (!trafficMap || !navPosition) return;
@@ -91,7 +92,7 @@ export function GooglePanel({view, path, name, route, navPosition, pin, onPin, d
   useEffect(() => {
     if (!trafficMap) return;
     let active=true, layer, panorama, transitLine;
-    setStatus(""); setPlace(null);
+    setStatus(""); setPlace(null); setTransitSteps([]);
     const map = trafficMap;
     const maps = window.google.maps;
     if (view === "Satellite") map.setMapTypeId("hybrid");
@@ -124,8 +125,8 @@ export function GooglePanel({view, path, name, route, navPosition, pin, onPin, d
           const trip = routes[0];
           if (!trip) { setStatus("No scheduled transit route returned for these endpoints."); return; }
           transitLine = new maps.Polyline({map,path:trip.path,strokeColor:"#176ac0",strokeWeight:5});
-          const lines = trip.legs.flatMap(leg => leg.steps || []).map(step => step.transitDetails?.transitLine).filter(Boolean);
-          setStatus(lines.map(line => line.shortName || line.name).filter(Boolean).join(" → ") || "Public transit itinerary shown.");
+          setTransitSteps(trip.legs.flatMap(leg => leg.steps || []));
+          setStatus("Public transit itinerary");
           return;
         }
 
@@ -155,7 +156,19 @@ export function GooglePanel({view, path, name, route, navPosition, pin, onPin, d
     return ()=>{ active=false; panorama?.setVisible(false); transitLine?.setMap(null); layer?.setMap(null); };
   },[trafficMap,view,path,name,lat,lng,pin]);
   if (!key) return <p>Google Maps integration requires a configured browser API key.</p>;
-  return <><div className="provider-map" ref={host}/>{navPosition && <small>Blue dot and shaded circle show the device estimate (±{Math.ceil(navPosition.accuracy)} m). Green marks the route start.</small>}<p role="status">{status}</p>{view === "Place reviews" && place && <section>
+  return <><div className="provider-map" ref={host}/>{navPosition && <small>Blue dot and shaded circle show the device estimate (±{Math.ceil(navPosition.accuracy)} m). Green marks the route start.</small>}<p role="status">{status}</p>{view === "Public transit" && transitSteps.length > 0 && <ol aria-label="Transit journey steps">
+    {transitSteps.map((step, index) => {
+      const details = step.transitDetails;
+      if (!details) return <li key={index}>{step.instructions || "Walk to the next stop"}</li>;
+      const { transitLine, departureStop, arrivalStop, departureTime, headsign } = details;
+      const departure = departureTime;
+      return <li key={index}><strong>{transitLine?.shortName || transitLine?.name || "Transit"}</strong>
+        {headsign && " toward " + headsign}
+        {departureStop?.name && " · Board at " + departureStop.name}
+        {departure && Number.isFinite(departure.getTime()) && " · " + departure.toLocaleTimeString("en-IN", {timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit"}) + " IST"}
+        {arrivalStop?.name && " · Get off at " + arrivalStop.name}</li>;
+    })}
+  </ol>}{view === "Place reviews" && place && <section>
     <a href={place.googleMapsURI} target="_blank" rel="noreferrer">{place.displayName} · Google Maps</a>
     {place.attributions?.map((a,i)=><p key={i}>{a.provider}</p>)}
     {place.reviews?.map((r,i)=><article key={i}><strong><a href={r.authorAttribution?.uri}>{r.authorAttribution?.displayName}</a> · {r.rating}/5</strong><p>{r.text}</p></article>)}
