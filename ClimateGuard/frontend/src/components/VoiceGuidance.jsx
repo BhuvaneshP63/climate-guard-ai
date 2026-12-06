@@ -36,7 +36,7 @@ export default function VoiceGuidance({route, onPosition}) {
         setMessage("Approximate device position (±" + Math.ceil(coords.accuracy) + " m). Turn guidance is paused while the device refines its reading.");
         return;
       }
-      onPosition({point:[coords.latitude, coords.longitude], accuracy:coords.accuracy});
+      onPosition({point:[coords.latitude, coords.longitude], accuracy:coords.accuracy, heading:coords.heading});
       const progress = routeProgress(path, coords);
       if (progress.offset > Math.max(55, coords.accuracy)) {
         const away = "You are away from the selected route. Check the map.";

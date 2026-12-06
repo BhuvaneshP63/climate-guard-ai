@@ -980,7 +980,7 @@ export default function SafeRoute() {
                             </div>
                             {mapView !== "Road map" ?
                               <GooglePanel view={mapView} path={selectedRoute?.geometry.coordinates || previewPath}
-                                route={selectedRoute} name={destination} navPosition={devicePosition}
+                                route={selectedRoute} name={destination} navPosition={devicePosition} navigating={Boolean(navPosition)}
                                 destinationOnly={!estimate && !!destinationPlace} pin={pin} onPin={choosePoint} /> :
                               !selectedRoute || pin ?
                               <LocationMap showSearch={false} pinLabel={pin} onPin={pin ? choosePoint : undefined}

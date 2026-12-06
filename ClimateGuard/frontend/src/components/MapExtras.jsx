@@ -16,7 +16,7 @@ function googleMaps() {
   return loading;
 }
 
-export function GooglePanel({view, path, name, route, navPosition, pin, onPin, destinationOnly}) {
+export function GooglePanel({view, path, name, route, navPosition, navigating, pin, onPin, destinationOnly}) {
   const host = useRef(null);
   const [status,setStatus] = useState("");
   const [place,setPlace] = useState(null);
@@ -33,6 +33,25 @@ export function GooglePanel({view, path, name, route, navPosition, pin, onPin, d
       icon:{path:maps.SymbolPath.CIRCLE,scale:8,fillColor:"#1778d4",fillOpacity:1,strokeColor:"white",strokeWeight:2}});
     return () => {radius.setMap(null);dot.setMap(null);};
   }, [trafficMap,navPosition]);
+  const [follow, setFollow] = useState(true);
+  useEffect(() => {
+    if (!trafficMap || !navigating) return;
+    setFollow(true);
+    const listener = trafficMap.addListener("dragstart", () => setFollow(false));
+    return () => {
+      listener.remove();
+      trafficMap.setTilt(0);
+      trafficMap.setHeading(0);
+    };
+  }, [trafficMap, navigating]);
+  useEffect(() => {
+    if (!trafficMap || !navigating || !follow || pin || !navPosition || navPosition.accuracy > 75) return;
+    const [lat, lng] = navPosition.point;
+    trafficMap.panTo({lat, lng});
+    if (trafficMap.getZoom() < 17) trafficMap.setZoom(17);
+    trafficMap.setTilt(view === "Satellite" ? 45 : 0);
+    if (Number.isFinite(navPosition.heading)) trafficMap.setHeading(navPosition.heading);
+  }, [trafficMap, navigating, follow, pin, navPosition, view]);
   const [lng,lat] = path.at(-1) || [];
   const pinHandler = useRef(onPin);
   useEffect(() => { pinHandler.current = onPin; }, [onPin]);
@@ -156,7 +175,7 @@ export function GooglePanel({view, path, name, route, navPosition, pin, onPin, d
     return ()=>{ active=false; panorama?.setVisible(false); transitLine?.setMap(null); layer?.setMap(null); };
   },[trafficMap,view,path,name,lat,lng,pin]);
   if (!key) return <p>Google Maps integration requires a configured browser API key.</p>;
-  return <><div className="provider-map" ref={host}/>{navPosition && <small>Blue dot and shaded circle show the device estimate (±{Math.ceil(navPosition.accuracy)} m). Green marks the route start.</small>}<p role="status">{status}</p>{view === "Public transit" && transitSteps.length > 0 && <ol aria-label="Transit journey steps">
+  return <><div className="provider-map" ref={host}/>{navigating && !follow && <button type="button" onClick={() => setFollow(true)}>Re-centre on my location</button>}{navPosition && <small>Blue dot and shaded circle show the device estimate (±{Math.ceil(navPosition.accuracy)} m). Green marks the route start.</small>}<p role="status">{status}</p>{view === "Public transit" && transitSteps.length > 0 && <ol aria-label="Transit journey steps">
     {transitSteps.map((step, index) => {
       const details = step.transitDetails;
       if (!details) return <li key={index}>{step.instructions || "Walk to the next stop"}</li>;
