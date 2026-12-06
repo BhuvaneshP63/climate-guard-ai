@@ -199,6 +199,7 @@ export default function SafeRoute() {
     const [stops, setStops] = useState(() => shared?.stops.map((stop,i) => ({...stop,id:i+1})) || []);
     const stopId = useRef(stops.length);
     const [mapView,setMapView] = useState((import.meta.env.VITE_GOOGLE_MAPS_API_KEY) ? "Google road map" : "Road map");
+    const [bikePreferences, setBikePreferences] = useState({});
     const [mode, setMode] = useState(shared?.mode || "car");
     const [navPosition, setNavPosition] = useState(null);
     const [area,setArea] = useState(null);
@@ -423,7 +424,7 @@ export default function SafeRoute() {
             const data =
                 await getSafeRoute(
                     cleanStart,
-                    cleanDestination, origin, destinationPlace, travelMode, stops.map(stop => stop.place)
+                    cleanDestination, origin, destinationPlace, travelMode, stops.map(stop => stop.place), bikePreferences
                 );
 
 
@@ -667,6 +668,11 @@ export default function SafeRoute() {
                             if (start.trim() && destination.trim()) handleCalculateRoute(null, startPlace, value);
                         }}>{label}</button>)}
                 </div>
+                {mode === "motorcycle" && <fieldset><legend>Motorcycle preferences</legend>
+                  {[["use_highways","Prefer fewer highways"],["use_tolls","Prefer fewer toll roads"]].map(([key,label]) =>
+                    <label key={key}><input type="checkbox" checked={Boolean(bikePreferences[key])}
+                      onChange={event => { setBikePreferences({...bikePreferences,[key]:event.target.checked}); resetPlan(); }}/> {label} </label>)}
+                </fieldset>}
                 <form
                     onSubmit={
                         handleCalculateRoute

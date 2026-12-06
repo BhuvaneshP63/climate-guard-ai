@@ -47,7 +47,7 @@ function createRouteDetails(routeNumber, coordinates, values = {}) {
 // GET SAFE ROUTE
 // ======================================================
 
-export async function getSafeRoute(start, destination, startPlace, destinationPlace, mode = "car", stops = []) {
+export async function getSafeRoute(start, destination, startPlace, destinationPlace, mode = "car", stops = [], preferences = {}) {
 
     if (!start?.trim()) {
         throw new Error(
@@ -63,6 +63,9 @@ export async function getSafeRoute(start, destination, startPlace, destinationPl
 
 
     const params = new URLSearchParams({ mode, start: start.trim(), destination: destination.trim() });
+    if (mode === "motorcycle") {
+        for (const key of ["use_highways", "use_tolls"]) if (preferences[key]) params.set(key, "avoid");
+    }
     if (stops.length) params.set("stops", stops.map(p => [p.latitude,p.longitude].join(",")).join(";"));
     for (const [key, place] of [["startPoint", startPlace], ["destinationPoint", destinationPlace]]) {
         if (place) params.set(key, [place.latitude, place.longitude].join(","));

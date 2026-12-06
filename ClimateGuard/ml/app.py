@@ -222,6 +222,10 @@ def safe_route():
                      costing=mode, directions_type="instructions", format="osrm", shape_format="geojson", alternates=0 if stops else 2)
         endpoint = os.getenv("CLIMATEGUARD_VALHALLA_URL", "https://valhalla1.openstreetmap.de/route")
         if mode == "motorcycle":
+            preferences = {k: 0.0 for k in ("use_highways", "use_tolls")
+                           if request.args.get(k) == "avoid"}
+            if preferences:
+                query["costing_options"] = {"motorcycle": preferences}
             data = motorcycle_directions(endpoint, query)
         else:
             try:
@@ -255,6 +259,8 @@ def motorcycle_directions(endpoint, query):
 
 def stadia_motorcycle_directions(query, key):
     payload = {"locations": query["locations"], "costing": "motorcycle", "units": "kilometers"}
+    if "costing_options" in query:
+        payload["costing_options"] = query["costing_options"]
     try:
         response = requests.post("https://api.stadiamaps.com/route/v1", json=payload,
                                  headers={"Authorization": f"Stadia-Auth {key}"}, timeout=15)
