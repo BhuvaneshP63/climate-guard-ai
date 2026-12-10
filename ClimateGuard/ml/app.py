@@ -7,7 +7,7 @@ import os
 import json
 import requests
 
-from dashboard import dashboard
+from dashboard import dashboard, geocode_location
 from live_health import refresh as refresh_live_health
 from health_alerts import route_notices, read_snapshot
 from places import place_directory
@@ -120,6 +120,25 @@ def assess_risk_from_coordinates(latitude, longitude):
                 riverDischarge=round(river, 2) if river is not None else None,
                 heatRisk=LEVELS[heat], floodRisk=LEVELS[flood],
                 climateScore=round(0.6 * SCORES[flood] + 0.4 * SCORES[heat], 2))
+
+
+@app.get("/api/risk/current")
+def current_risk():
+    name = place("location")
+    if "latitude" in request.args or "longitude" in request.args:
+        lat = request.args.get("latitude", type=float)
+        lon = request.args.get("longitude", type=float)
+        if lat is None or lon is None or not (-90 <= lat <= 90 and -180 <= lon <= 180):
+            raise AssessmentError("Invalid coordinates", 400)
+    else:
+        match = geocode_location(name)
+        if not match:
+            raise AssessmentError("Location unavailable", 404)
+        lat, lon = match["latitude"], match["longitude"]
+    result = assess_risk_from_coordinates(lat, lon)
+    score = result["climateScore"]
+    return jsonify(**result, displayName=name, riskScore=score,
+                   riskLevel=LEVELS[sum(score >= n for n in (40,60,75))])
 
 
 @app.get("/predict")
