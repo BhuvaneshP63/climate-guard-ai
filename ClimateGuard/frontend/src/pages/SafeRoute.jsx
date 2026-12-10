@@ -1,3 +1,4 @@
+import TripForecast from "../components/TripForecast";
 import { recordJourney } from "../services/routeHistory";
 import JourneyLibrary, { sharedJourney } from "../components/JourneyLibrary";
 import { watchFreshLocation, maxStartAccuracy, coarseLocationMessage } from "../services/deviceAccuracy";
@@ -900,6 +901,7 @@ export default function SafeRoute() {
                             ["Three-day forecast coverage", Number.isInteger(selectedRoute.sampledCheckpoints) ? selectedRoute.assessedCheckpoints + " of " + selectedRoute.sampledCheckpoints + " checkpoints" : "Unknown"],
                         ].map(([label,value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
                         <VoiceGuidance route={selectedRoute} onPosition={setNavPosition} />
+                        <TripForecast route={selectedRoute} mode={mode} stops={stops}/>
                     </section>}
                     {/* =================================================
                         MAP
