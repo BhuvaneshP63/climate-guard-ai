@@ -1,3 +1,4 @@
+import {useLanguage} from "../services/language";
 import {useState,useEffect} from "react";
 import {useLocationContext} from "../context/LocationContext";
 import LocationMap from "../components/LocationMap";
@@ -5,6 +6,7 @@ import {getCurrentRisk} from "../services/riskApi";
 import {formatTemperature,readPreferences} from "../services/preferences";
 
 export default function RiskPrediction(){
+  const {t}=useLanguage();
   const {location} = useLocationContext();
   const [revision,setRevision] = useState(0);
   const [result,setResult] = useState(null);
@@ -20,10 +22,10 @@ export default function RiskPrediction(){
   const ready=result?.location===location && result.revision===revision;
   const data=ready && result.data;
   return <section className="data-page">
-    <header className="page-heading"><h1>Risk Prediction</h1><button type="button" disabled={!ready} onClick={()=>setRevision(revision+1)}>Refresh</button></header>
+    <header className="page-heading"><h1>{t("Risk Prediction")}</h1><button type="button" disabled={!ready} onClick={()=>setRevision(revision+1)}>{t("Refresh")}</button></header>
     <LocationMap/>
-    <section className="dashboard-card" aria-live="polite"><h2>Three-day forecast</h2>
-      {!ready ? <p>Loading forecast…</p> : !data ? <p>Status unknown. Forecast unavailable. Try Refresh.</p> : <>
+    <section className="dashboard-card" aria-live="polite"><h2>{t("Three-day forecast")}</h2>
+      {!ready ? <p>{t("Loading forecast…")}</p> : !data ? <p>{t("Status unknown. Forecast unavailable. Try Refresh.")}</p> : <>
         <p>{data.displayName} · {data.forecastSource}</p>
         <h3>{data.riskLevel} · {data.climateScore}/100</h3>
         <p>Heat · {data.heatRisk} · Peak {data.temperatureMetric} · {formatTemperature(data.maxTemperature,readPreferences().unit)}</p>

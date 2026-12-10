@@ -1,3 +1,4 @@
+import {useLanguage} from "../services/language";
 
 import { addRouteOverlays } from "../services/googleRouteOverlays";
 import { useEffect, useRef, useState } from "react";
@@ -203,6 +204,7 @@ export function GooglePanel({view, path, name, route, navPosition, navigating, p
 }
 
 export default function MapExtras({route,previewPath,view,setView}) {
+  const {t}=useLanguage();
 
   const path=route?.geometry?.coordinates || previewPath;
   const [download,setDownload]=useState("");
@@ -221,9 +223,9 @@ export default function MapExtras({route,previewPath,view,setView}) {
     setTimeout(()=>URL.revokeObjectURL(url),1000);
   }
   return <section aria-label="Additional map views"><div className="travel-modes">
-    {["Road map","Google road map","Traffic","Public transit","Satellite","Street View","Place reviews"].map(v=><button type="button" disabled={v !== "Road map" && !key} title={v !== "Road map" && !key ? "Google Maps is unavailable on this installation" : undefined} aria-pressed={view===v} key={v} onClick={()=>setView(v)}>{v}</button>)}
-    <button type="button" disabled={!route} onClick={save}>Download route outline</button>
-    <button type="button" disabled={!route || download==="Downloading streets…"} onClick={streets}>Download offline streets and directions</button></div>
+    {["Road map","Google road map","Traffic","Public transit","Satellite","Street View","Place reviews"].map(v=><button type="button" disabled={v !== "Road map" && !key} title={v !== "Road map" && !key ? "Google Maps is unavailable on this installation" : undefined} aria-pressed={view===v} key={v} onClick={()=>setView(v)}>{t(v)}</button>)}
+    <button type="button" disabled={!route} onClick={save}>{t("Download route outline")}</button>
+    <button type="button" disabled={!route || download==="Downloading streets…"} onClick={streets}>{t("Download offline streets and directions")}</button></div>
     <p role="status">{download}</p>
     </section>;
 }

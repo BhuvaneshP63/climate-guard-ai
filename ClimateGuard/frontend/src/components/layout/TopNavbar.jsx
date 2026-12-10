@@ -1,3 +1,4 @@
+import {useLanguage,setLanguage} from "../../services/language";
 import { useRef, useState } from 'react'
 import DeviceLocation from '../DeviceLocation'
 import RoutePlaceInput from '../RoutePlaceInput'
@@ -10,6 +11,7 @@ import {
 } from 'lucide-react'
 
 function TopNavbar({ onMenuClick }) {
+  const {t,language}=useLanguage();
   const { location, updateLocation } = useLocationContext()
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
@@ -27,11 +29,11 @@ function TopNavbar({ onMenuClick }) {
           if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false)
         }} onKeyDown={e => { if (e.key === 'Escape') close() }}>
         <button ref={trigger} type="button" className="location-display" aria-expanded={open}
-          aria-label={'Change current location: ' + (location?.name || "Choose location")} onClick={() => setOpen(!open)}>
+          aria-label={'Change current location: ' + (location?.name || t("Choose location"))} onClick={() => setOpen(!open)}>
           <MapPin size={17} />
           <div>
-            <span>{Number.isFinite(location?.accuracy) ? "Device estimate · ±" + Math.ceil(location?.accuracy) + " m" : "Selected location"}</span>
-            <strong>{(location?.name || "Choose location")}</strong>
+            <span>{Number.isFinite(location?.accuracy) ? "Device estimate · ±" + Math.ceil(location?.accuracy) + " m" : t("Selected location")}</span>
+            <strong>{(location?.name || t("Choose location"))}</strong>
           </div>
           <ChevronDown size={15} />
         </button>
@@ -39,12 +41,12 @@ function TopNavbar({ onMenuClick }) {
           <RoutePlaceInput label="Search for your village or town" value={query}
             onChange={(name, place) => { setQuery(name); if (place) select(place) }} />
           <DeviceLocation onSelect={select} />
-          {location && <button type="button" className="pin-start" onClick={() => select(null)}>Clear location</button>}
+          {location && <button type="button" className="pin-start" onClick={() => select(null)}>{t("Clear location")}</button>}
         </div>}
         </div>
       </div>
 
-    </header>
+    <select aria-label="Interface language" value={language} onChange={e=>setLanguage(e.target.value)}><option value="en">English</option><option value="ta">தமிழ்</option></select></header>
   )
 }
 

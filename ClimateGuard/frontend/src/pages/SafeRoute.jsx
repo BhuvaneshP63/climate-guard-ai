@@ -1,3 +1,4 @@
+import {useLanguage} from "../services/language";
 import TripForecast from "../components/TripForecast";
 import { recordJourney } from "../services/routeHistory";
 import JourneyLibrary, { sharedJourney } from "../components/JourneyLibrary";
@@ -188,6 +189,7 @@ function getRiskColor(
 // ============================================================
 
 export default function SafeRoute() {
+  const {t}=useLanguage();
 
     // --------------------------------------------------------
     const { location, setDeviceLocation } = useLocationContext();
@@ -612,7 +614,7 @@ export default function SafeRoute() {
             ================================================= */}
 
             <header className="route-hero">
-                <div><h1>Plan your route</h1>
+                <div><h1>{t("Plan your route")}</h1>
                     <p>Compare travel time, official advisories and weather along each route.</p>
                 </div>
                 <TerrainScene />
@@ -648,7 +650,7 @@ export default function SafeRoute() {
                                 marginTop: "6px"
                             }}
                         >
-                            Where are you going?
+                            {t("Where are you going?")}
                         </h2>
 
                     </div>
@@ -667,7 +669,7 @@ export default function SafeRoute() {
                             if (value === mode) return;
                             setMode(value);
                             if (start.trim() && destination.trim()) handleCalculateRoute(null, startPlace, value);
-                        }}>{label}</button>)}
+                        }}>{t(label)}</button>)}
                 </div>
                 {mode === "motorcycle" && <fieldset><legend>Motorcycle preferences</legend>
                   {[["use_highways","Prefer fewer highways"],["use_tolls","Prefer fewer toll roads"]].map(([key,label]) =>
@@ -691,7 +693,7 @@ export default function SafeRoute() {
                                 marginBottom: "8px"
                             }}
                         >
-                            Starting Location
+                            {t("Starting Location")}
                         </label>
 
 
@@ -730,12 +732,12 @@ export default function SafeRoute() {
                                 setStartPlace(null);
                             }
                             setTracking(!tracking);
-                        }}>{tracking ? "Stop live location" : "Use my current location"}</button>
+                        }}>{tracking ? t("Stop live location") : t("Use my current location")}</button>
                         <small role="status">{gpsMessage}</small></div>{Number.isFinite(startPlace?.accuracy) && <small className="gps-accuracy">Device accuracy: ±{Math.ceil(startPlace.accuracy)} m</small>}
                         <button type="button" className="pin-start" aria-expanded={pickingStart} onClick={() => {
                             setPickingDestination(false); setPickingStart(!pickingStart);
                             if (!pickingStart) setTracking(false);
-                        }}><MapPin size={16} aria-hidden="true" />{pickingStart ? "Cancel pin selection" : "Pin my starting point"}</button>
+                        }}><MapPin size={16} aria-hidden="true" />{pickingStart ? t("Cancel pin selection") : t("Pin my starting point")}</button>
 
 
                     </div>
@@ -751,7 +753,7 @@ export default function SafeRoute() {
                                 marginBottom: "8px"
                             }}
                         >
-                            Destination
+                            {t("Destination")}
                         </label>
 
 
@@ -782,7 +784,7 @@ export default function SafeRoute() {
 
                         <button type="button" className="pin-start" aria-expanded={pickingDestination} onClick={() => {
                             setPickingStart(false); setPickingDestination(!pickingDestination);
-                        }}><MapPin size={16} aria-hidden="true" />{pickingDestination ? "Cancel pin selection" : "Pin destination"}</button>
+                        }}><MapPin size={16} aria-hidden="true" />{pickingDestination ? t("Cancel pin selection") : t("Pin destination")}</button>
                     </div>
 
 
@@ -839,7 +841,7 @@ export default function SafeRoute() {
                                     size={18}
                                 />
 
-                                Show Route
+                                {t("Show Route")}
 
                             </>
 
@@ -858,12 +860,12 @@ export default function SafeRoute() {
                         <button type="button" disabled={stops.length >= 8} onClick={() => {
                             const row = {id:++stopId.current,name:"",place:null};
                             resetPlan();setStops(rows=>[...rows,row]);
-                        }}>Add stop</button>
+                        }}>{t("Add stop")}</button>
                         <button type="button" onClick={() => {
                             resetPlan();setTracking(false);setGpsMessage("");setPickingStart(false);setPickingDestination(false);
                             setStart(destination);setStartPlace(destinationPlace);setDestination(start);setDestinationPlace(startPlace);
                             setStops(rows=>[...rows].reverse());
-                        }}>Reverse journey</button>
+                        }}>{t("Reverse journey")}</button>
                     </div>
                 </form>
                   <JourneyLibrary route={selectedRoute} journey={{mode, start: {name:start, place:startPlace && {latitude:startPlace.latitude,longitude:startPlace.longitude}},
@@ -1149,7 +1151,7 @@ export default function SafeRoute() {
                                         <Popup>
 
                                             <strong>
-                                                Destination
+                                                {t("Destination")}
                                             </strong>
 
                                             <br />

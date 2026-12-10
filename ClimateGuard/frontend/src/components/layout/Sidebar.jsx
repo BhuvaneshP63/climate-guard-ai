@@ -1,3 +1,4 @@
+import {useLanguage} from "../../services/language";
 import {
   LayoutDashboard,
   CloudSun,
@@ -12,6 +13,7 @@ import Atmosphere from '../Atmosphere'
 import { NavLink } from 'react-router-dom'
 
 function Sidebar({ onNavigate }) {
+  const {t}=useLanguage();
   const menuItems = [
     {
       label: 'Dashboard',
@@ -67,7 +69,7 @@ function Sidebar({ onNavigate }) {
       <nav className="sidebar-nav">
         <p className="nav-section-title">
           <Menu size={17} />
-          <span>MAIN MENU</span>
+          <span>{t("MAIN MENU")}</span>
         </p>
 
         {menuItems.map((item) => {
@@ -81,7 +83,7 @@ function Sidebar({ onNavigate }) {
               key={item.label}
             >
               <Icon size={19} strokeWidth={1.8} />
-              <span>{item.label}</span>
+              <span>{t(item.label)}</span>
             </NavLink>
           )
         })}
@@ -99,7 +101,7 @@ function Sidebar({ onNavigate }) {
           return (
             <NavLink to={item.path} onClick={onNavigate} className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`} key={item.label}>
               <Icon size={19} strokeWidth={1.8} />
-              <span>{item.label}</span>
+              <span>{t(item.label)}</span>
             </NavLink>
           )
         })}
