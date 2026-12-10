@@ -1,3 +1,4 @@
+
 import { addRouteOverlays } from "../services/googleRouteOverlays";
 import { useEffect, useRef, useState } from "react";
 import { offlineMap } from "../services/offlineMap";
@@ -204,6 +205,16 @@ export function GooglePanel({view, path, name, route, navPosition, navigating, p
 export default function MapExtras({route,previewPath,view,setView}) {
 
   const path=route?.geometry?.coordinates || previewPath;
+  const [download,setDownload]=useState("");
+  async function streets() {
+    setDownload("Downloading streets…");
+    try {
+      const {streetMapFile}=await import("../services/offlineStreets");
+      const url=URL.createObjectURL(await streetMapFile(route));
+      const a=document.createElement("a"); a.href=url; a.download="climateguard-offline-streets.html"; a.click();
+      setTimeout(()=>URL.revokeObjectURL(url),2000); setDownload("Open the downloaded HTML file to use it offline.");
+    } catch (error) {setDownload(error.message || "Street download failed.");}
+  }
   function save() {
     const url=URL.createObjectURL(new Blob([offlineMap(path)],{type:"image/svg+xml"}));
     const a=document.createElement("a"); a.href=url;a.download="climateguard-route.svg";a.click();
@@ -211,6 +222,8 @@ export default function MapExtras({route,previewPath,view,setView}) {
   }
   return <section aria-label="Additional map views"><div className="travel-modes">
     {["Road map","Google road map","Traffic","Public transit","Satellite","Street View","Place reviews"].map(v=><button type="button" disabled={v !== "Road map" && !key} title={v !== "Road map" && !key ? "Google Maps is unavailable on this installation" : undefined} aria-pressed={view===v} key={v} onClick={()=>setView(v)}>{v}</button>)}
-    <button type="button" disabled={!route} onClick={save}>Download offline route map</button></div>
+    <button type="button" disabled={!route} onClick={save}>Download route outline</button>
+    <button type="button" disabled={!route || download==="Downloading streets…"} onClick={streets}>Download offline streets and directions</button></div>
+    <p role="status">{download}</p>
     </section>;
 }
