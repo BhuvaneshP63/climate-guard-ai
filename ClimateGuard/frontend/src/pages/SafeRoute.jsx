@@ -866,7 +866,7 @@ export default function SafeRoute() {
                         }}>Reverse journey</button>
                     </div>
                 </form>
-                  <JourneyLibrary journey={{mode, start: {name:start, place:startPlace && {latitude:startPlace.latitude,longitude:startPlace.longitude}},
+                  <JourneyLibrary route={selectedRoute} journey={{mode, start: {name:start, place:startPlace && {latitude:startPlace.latitude,longitude:startPlace.longitude}},
                     destination:{name:destination,place:destinationPlace && {latitude:destinationPlace.latitude,longitude:destinationPlace.longitude}},
                     stops:stops.map(s => ({name:s.name,place:s.place && {latitude:s.place.latitude,longitude:s.place.longitude}}))}}/>
 

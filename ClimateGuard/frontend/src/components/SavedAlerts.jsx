@@ -1,0 +1,27 @@
+import {useEffect,useState} from "react";
+
+export default function SavedAlerts({journey}) {
+  const [result,setResult]=useState(null);
+  useEffect(()=>{
+    const controller=new AbortController();
+    let timer;
+    async function check(){
+      try {
+        const response=await fetch("/api/journey-notices",{method:"POST",signal:controller.signal,
+          headers:{"Content-Type":"application/json"},body:JSON.stringify({line:journey.line,
+            names:[journey.start,...journey.stops,journey.destination].map(p=>p.name)})});
+        if (!response.ok) throw Error();
+        const data=await response.json();
+        if(!controller.signal.aborted) setResult(data);
+      } catch { if(!controller.signal.aborted) setResult({status:"unavailable",notices:[]}); }
+      if(!controller.signal.aborted) timer=setTimeout(check,300000);
+    }
+    check();
+    return ()=>{controller.abort();clearTimeout(timer);};
+  },[journey]);
+  return <section aria-live="polite">{!result ? "Checking notices…" : <>
+    <small>Official feed · {result.status} · Local coverage incomplete</small>
+    {result.notices.map(n=><p key={[n.title,n.source,n.district,n.from].join("|")}><a href={n.source} target="_blank" rel="noreferrer">{n.title}</a> · {n.district} · through {n.through}</p>)}
+    {!result.notices.length && <p>No active match in checked records. Local status unknown.</p>}
+  </>}</section>;
+}

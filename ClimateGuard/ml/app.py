@@ -1,6 +1,9 @@
 """Forecast-based city assessment and driving-route comparison."""
 from concurrent.futures import ThreadPoolExecutor
 from math import isfinite
+from datetime import datetime, timezone
+from threading import Lock
+from urllib.parse import urlparse
 
 from flask import Flask, jsonify, request
 import os
@@ -34,14 +37,57 @@ def handle_error(error):
     return jsonify(error=str(error)), error.status
 
 
+provider_states = {}
+provider_lock = Lock()
+
+
+def record_status(url, ok):
+    host = urlparse(url).hostname
+    now = datetime.now(timezone.utc).isoformat()
+    with provider_lock:
+        previous = provider_states.get(host, {})
+        provider_states[host] = dict(available=ok, checkedAt=now,
+            lastSuccessAt=now if ok else previous.get("lastSuccessAt"))
+
+
+@app.get("/api/providers")
+def provider_information():
+    live = refresh_live_health()
+    with provider_lock:
+        return jsonify(providers=provider_states, snapshotUpdated=read_snapshot().get("checkedAt"),
+                       notices={k:live.get(k) for k in ("status","checkedAt","lastSuccessAt")})
+
+
+@app.post("/api/journey-notices")
+def journey_notices():
+    request.max_content_length = 1000000
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict):
+        raise AssessmentError("Invalid journey", 400)
+    line, names = body.get("line"), body.get("names")
+    if not isinstance(line, list) or not 2 <= len(line) <= 20000 or not all(
+            isinstance(p, list) and len(p) == 2 and all(type(n) in (int,float) for n in p)
+            and -180 <= p[0] <= 180 and -90 <= p[1] <= 90 for p in line):
+        raise AssessmentError("Invalid route geometry", 400)
+    if not isinstance(names,list) or len(names)>10 or not all(isinstance(n,str) and len(n)<=200 for n in names):
+        raise AssessmentError("Invalid route names", 400)
+    snapshot = read_snapshot()
+    live = refresh_live_health()
+    matched = route_notices(line, names, snapshot={**snapshot, "notices":snapshot["notices"]+live["notices"]})
+    return jsonify(notices=[n for n in matched if n["kind"] != "historical"],
+                   status=live["status"], checkedAt=live["checkedAt"])
+
+
 def fetch(url, params, timeout=10, headers=None):
     try:
         response = requests.get(url, params=params, timeout=timeout, headers=headers)
         response.raise_for_status()
         data = response.json()
         if isinstance(data, dict):
+            record_status(url, True)
             return data
     except (requests.RequestException, ValueError) as error:
+        record_status(url, False)
         raise AssessmentError("Forecast or routing provider unavailable") from error
     raise AssessmentError("Invalid provider response")
 

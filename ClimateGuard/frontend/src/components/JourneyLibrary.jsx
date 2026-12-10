@@ -1,3 +1,4 @@
+import SavedAlerts from "./SavedAlerts";
 import {useState} from "react";
 
 const storageKey = "climateguard.savedJourneys";
@@ -15,14 +16,15 @@ export function sharedJourney() {
     return valid(value) ? value : null;
   } catch { return null; }
 }
-export default function JourneyLibrary({journey}) {
+export default function JourneyLibrary({journey,route}) {
   const [saved,setSaved] = useState(() => {
     try { return JSON.parse(localStorage.getItem(storageKey) || "[]").filter(valid); } catch { return []; }
   });
   const [message,setMessage] = useState("");
   const url = value => {
     const link = new URL("/route", location.origin);
-    link.hash = new URLSearchParams({journey: JSON.stringify(value)}).toString();
+    const {mode,start,destination,stops}=value;
+    link.hash = new URLSearchParams({journey: JSON.stringify({mode,start,destination,stops})}).toString();
     return link.href;
   };
   function persist(rows) {
@@ -31,7 +33,7 @@ export default function JourneyLibrary({journey}) {
   }
   return <section aria-label="Saved journeys">
     <button type="button" disabled={!valid(journey)} onClick={() => {
-      if (persist([journey,...saved.filter(item => url(item) !== url(journey))])) setMessage("Journey saved on this device.");
+      if (persist([{...journey,line:route?.geometry?.coordinates},...saved.filter(item => url(item) !== url(journey))])) setMessage("Journey saved on this device.");
     }}>Save journey</button>
     <button type="button" disabled={!valid(journey)} onClick={async () => {
       try { await navigator.clipboard.writeText(url(journey)); setMessage("Journey link copied, including your stops."); }
@@ -41,6 +43,8 @@ export default function JourneyLibrary({journey}) {
     {saved.map((item,index) => <div key={index}><a href={url(item)} onClick={event => {
       event.preventDefault(); location.assign(url(item)); location.reload();
     }}>{item.start.name} → {item.destination.name} ({item.mode})</a>{" "}
-      <button type="button" onClick={() => persist(saved.filter((_,i) => i !== index))}>Remove</button></div>)}
+      <button type="button" onClick={() => persist(saved.filter((_,i) => i !== index))}>Remove</button>
+      {item.line && <label><input type="checkbox" checked={!!item.watch} onChange={e=>persist(saved.map((v,i)=>i===index?{...v,watch:e.target.checked}:v))}/> Check official alerts while planner is open</label>}
+      {item.watch && item.line && <SavedAlerts journey={item}/>}</div>)}
   </section>;
 }
