@@ -609,7 +609,7 @@ export default function SafeRoute() {
 
             <header className="route-hero">
                 <div><h1>{t("Plan your route")}</h1>
-                    <p>Compare travel time, official advisories and weather along each route.</p>
+                    <p><Translated>Compare travel time, official advisories and weather along each route.</Translated></p>
                 </div>
                 <TerrainScene />
             </header>
@@ -731,7 +731,7 @@ export default function SafeRoute() {
                             }
                             setTracking(!tracking);
                         }}>{tracking ? t("Stop live location") : t("Use my current location")}</button>
-                        <small role="status">{gpsMessage}</small></div>{Number.isFinite(startPlace?.accuracy) && <small className="gps-accuracy"><Translated>Device accuracy: ±</Translated>{Math.ceil(startPlace.accuracy)} m</small>}
+                        <small role="status"><Translated>{gpsMessage}</Translated></small></div>{Number.isFinite(startPlace?.accuracy) && <small className="gps-accuracy"><Translated>Device accuracy: ±</Translated>{Math.ceil(startPlace.accuracy)} m</small>}
                         <button type="button" className="pin-start" aria-expanded={pickingStart} onClick={() => {
                             setPickingDestination(false); setPickingStart(!pickingStart);
                             if (!pickingStart) setTracking(false);
@@ -899,7 +899,7 @@ export default function SafeRoute() {
                             ["Heat risk", selectedRoute.heatRisk || "Unknown"],
                             ["Heat and flood score", Number.isFinite(selectedRoute.climateScore) ? Math.round(selectedRoute.climateScore) + " / 100" : "Unavailable"],
                             ["Three-day forecast coverage", Number.isInteger(selectedRoute.sampledCheckpoints) ? selectedRoute.assessedCheckpoints + " of " + selectedRoute.sampledCheckpoints + " checkpoints" : "Unknown"],
-                        ].map(([label,value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+                        ].map(([label,value]) => <div key={label}><dt><Translated>{label}</Translated></dt><dd>{value}</dd></div>)}</dl>
                         <VoiceGuidance route={selectedRoute} onPosition={setNavPosition} />
                         <TripForecast route={selectedRoute} mode={mode} stops={stops}/>
                     </section>}
@@ -1222,40 +1222,51 @@ export default function SafeRoute() {
 
                         <section className="pandemic-status" aria-label="Pandemic conditions">
                             <h3><Translated>Public-health alerts</Translated></h3>
-                            <p><strong>{selectedRoute.healthAlerts?.some(a => a.kind !== "historical")
+                            <p><strong><Translated>{selectedRoute.healthAlerts?.some(a => a.kind !== "historical")
                                 ? "Matching public-health notice on this journey"
                                 : routeData.liveHealth?.status === "checked" ? "No matching current advisory in the checked records"
-                                : "Current advisory coverage unknown"}</strong></p>
+                                : "Current advisory coverage unknown"}</Translated></strong></p>
                             <details><summary><Translated>Sources and update times</Translated></summary>
-                                <p><Translated>NDMA feed:</Translated> {routeData.liveHealth?.status || "unavailable"}</p>
+                                <p><Translated>NDMA feed:</Translated> <Translated>{routeData.liveHealth?.status || "unavailable"}</Translated></p>
                                 {routeData.liveHealth && <p><Translated>Last attempt:</Translated> {new Date(routeData.liveHealth.checkedAt).toLocaleString("en-IN", {timeZone:"Asia/Kolkata"})} IST · <a href={routeData.liveHealth.source}><Translated>Official feed</Translated></a></p>}
                                 {routeData.liveHealth?.lastSuccessAt && <p><Translated>Last successful check:</Translated> {new Date(routeData.liveHealth.lastSuccessAt).toLocaleString("en-IN", {timeZone:"Asia/Kolkata"})} IST</p>}
                                 {routeData.healthCheckedAt && <p><Translated>Imported records checked:</Translated> {new Date(routeData.healthCheckedAt).toLocaleString("en-IN", {timeZone:"Asia/Kolkata"})} IST</p>}
                             </details>
-                            {routeData.liveHealth?.status === "cached" && <p>Cached advisories. Recent updates or cancellations could be missing.</p>}
+                            {routeData.liveHealth?.status === "cached" && <p><Translated>Cached advisories. Recent updates or cancellations could be missing.</Translated></p>}
                             {(selectedRoute.healthAlerts || []).map(alert => (
                                 <article key={[alert.kind,alert.title,alert.district,alert.from].join("-")}>
-                                    <strong>{alert.kind === "containment" ? "Route intersects an active containment zone" :
-                                        alert.kind === "health" ? "Public-health advisory" : alert.kind === "district" ? "District advisory" : "Historical district report"}</strong>
+                                    <strong><Translated>{alert.kind === "containment" ? "Route intersects an active containment zone" :
+                                        alert.kind === "health" ? "Public-health advisory" : alert.kind === "district" ? "District advisory" : "Historical district report"}</Translated></strong>
                                     <p>{alert.district} · {alert.title}</p>
                                     <small>{alert.from} <Translated>to</Translated> {alert.through} · {alert.source ? <a href={alert.source} target="_blank" rel="noreferrer"><Translated>Official notice</Translated></a> : "Source unavailable"}</small>
                                 </article>
                             ))}
                             {!selectedRoute.healthAlerts?.some(alert => alert.kind === "containment") &&
-                                <p>Containment status unknown. Local orders may be missing, including in districts along the route.</p>}
+                                <p><Translated>Containment status unknown. Local orders may be missing, including in districts along the route.</Translated></p>}
+                        </section>
+                        <section className="flood-outlook" aria-label="Road bulletins">
+                            <h3><Translated>Road bulletins</Translated></h3>
+                            {selectedRoute.roadNotices?.length ? <>
+                                <p><Translated>These notices cover the surrounding area. Check the source for affected roads and reopening times.</Translated></p>
+                                {selectedRoute.roadNotices.map((notice,index) => <p key={notice.source + index}>
+                                    <strong><Translated>{notice.scope === "area" ? "Area notice" : "District notice"}</Translated></strong> · {notice.district}<br/>
+                                    <a href={notice.source} target="_blank" rel="noreferrer">{notice.title}</a><br/>
+                                    <Translated>Issued</Translated> {notice.issuedAt} <Translated>· Valid through</Translated> {notice.expiresAt}
+                                </p>)}
+                            </> : <p><Translated>Road status unknown. No matching bulletin in available records.</Translated></p>}
                         </section>
                         <section className="flood-outlook" aria-label="Flood forecast">
                             <h3><Translated>Three-day flood outlook</Translated> <span>{selectedRoute.floodRisk || "Unknown"}</span></h3>
                             <dl>{[["Highest daily rainfall", "maxRainfall", "mm"], ["Peak river discharge", "riverDischarge", "m³/s"]].map(([label,key,unit]) => {
                                 const readings = (selectedRoute.riskPoints || []).map(point => point[key]).filter(Number.isFinite);
-                                return <div key={key}><dt>{label}</dt><dd>{readings.length ? Math.max(...readings) + " " + unit : "Unavailable"}</dd></div>;
+                                return <div key={key}><dt><Translated>{label}</Translated></dt><dd>{readings.length ? Math.max(...readings) + " " + unit : "Unavailable"}</dd></div>;
                             })}</dl>
                             {(selectedRoute.floodNotices || []).map(notice => <p key={notice.source + notice.title + notice.district}>
                                 <a href={notice.source} target="_blank" rel="noreferrer">{notice.title}</a> · {notice.district}<br/>
                                 <Translated>Issued</Translated> {notice.issuedAt || notice.from} <Translated>· Valid through</Translated> {notice.expiresAt || notice.through}
                             </p>)}
-                            {!selectedRoute.floodNotices?.length && <p>Local flood evidence: no matching official report available. Road closure status unknown.</p>}
-                            <small>Forecast across sampled checkpoints. Road flooding has not been verified.</small>
+                            {!selectedRoute.floodNotices?.length && <p><Translated>Local flood evidence: no matching official report available.</Translated></p>}
+                            <small><Translated>Forecast across sampled checkpoints. Road flooding has not been verified.</Translated></small>
                         </section>
 
                     </div>

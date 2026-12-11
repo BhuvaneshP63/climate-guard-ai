@@ -423,7 +423,8 @@ def score_routes(start, destination, mode, data):
     snapshot = {**snapshot, "notices": snapshot["notices"] + live["notices"]}
     for result, road in zip(results, routes):
         matched = route_notices(road["geometry"]["coordinates"], (start, destination), snapshot=snapshot)
-        result["healthAlerts"] = [a for a in matched if a["kind"] != "flood"]
+        result["healthAlerts"] = [a for a in matched if a["kind"] not in ("flood","road")]
+        result["roadNotices"] = [a for a in matched if a["kind"] == "road"]
         result["floodNotices"] = [a for a in matched if a["kind"] == "flood"]
     eligible = [r for r in results if r["climateScore"] is not None]
     distances = [routes[r["routeNumber"] - 1]["distance"] for r in eligible]

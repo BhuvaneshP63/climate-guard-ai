@@ -21,7 +21,7 @@ function Dashboard() {
   return (
     <div className="dashboard-page">
       <header className="portal-heading" style={compact ? {minHeight:0,padding:16} : undefined}>
-        <div className="terrain-intro"><h1><Translated>Climate dashboard</Translated></h1><p>Explore local forecasts and compare routes across Tamil Nadu.</p>
+        <div className="terrain-intro"><h1><Translated>Climate dashboard</Translated></h1><p><Translated>Explore local forecasts and compare routes across Tamil Nadu.</Translated></p>
         <button type="button" className="portal-route" onClick={() => navigate('/route')}><Route size={18}/> <Translated>Plan a route</Translated></button></div>
         {!compact && <TerrainScene />}
       </header>
@@ -33,7 +33,7 @@ function Dashboard() {
       <section className="dashboard-tools-grid">
         {tools.map(({ icon: Icon, title, text, path, action }) => (
           <article className="dashboard-card guide-tool" key={title}>
-            <div className="guide-tool-icon"><Icon size={21} /></div><h3>{title}</h3><p>{text}</p><button className="text-action" type="button" onClick={() => navigate(path)}>{action}<ArrowRight size={15} /></button>
+            <div className="guide-tool-icon"><Icon size={21} /></div><h3><Translated>{title}</Translated></h3><p><Translated>{text}</Translated></p><button className="text-action" type="button" onClick={() => navigate(path)}><Translated>{action}</Translated><ArrowRight size={15} /></button>
           </article>
         ))}
       </section>

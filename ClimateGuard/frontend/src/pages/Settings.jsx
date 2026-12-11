@@ -24,13 +24,13 @@ function Settings() {
   <section className="dashboard-card settings-card"><div className="card-header"><div><span className="card-label"><Translated>APP BEHAVIOUR</Translated></span><h2><Translated>Notifications and display</Translated></h2></div><Bell size={20} className="chart-accent" /></div><SettingToggle icon={<Bell size={16} />} label="Risk notifications" description="Show forecast alerts on the dashboard." enabled={preferences.alerts} onToggle={() => toggle('alerts')} /><SettingToggle icon={<MapPin size={16} />} label="Use current location" description="Start route planning near your detected location." enabled={preferences.location} onToggle={() => toggle('location')} /><SettingToggle icon={<Moon size={16} />} label="Compact dashboard" description="Use a denser layout for smaller screens." enabled={preferences.compact} onToggle={() => toggle('compact')} /></section>
       </div>
       <ProviderStatus/>
-      <section className="dashboard-card settings-note"><ThermometerSun size={18} /><div><strong><Translated>Browser preferences</Translated></strong><p><Translated>Preferences are saved in this browser.</Translated></p></div><button className="route-submit" type="button" onClick={() => { try { savePreferences(preferences); setSaved(true); setError("") } catch { setError("Browser storage is unavailable. Enable it to save preferences.") } }}>{saved ? <><Check size={15} /> <Translated>Saved</Translated></> : <><Save size={15} /> <Translated>Save settings</Translated></>}</button>{error && <p role="alert">{error}</p>}</section>
+      <section className="dashboard-card settings-note"><ThermometerSun size={18} /><div><strong><Translated>Browser preferences</Translated></strong><p><Translated>Preferences are saved in this browser.</Translated></p></div><button className="route-submit" type="button" onClick={() => { try { savePreferences(preferences); setSaved(true); setError("") } catch { setError("Browser storage is unavailable. Enable it to save preferences.") } }}>{saved ? <><Check size={15} /> <Translated>Saved</Translated></> : <><Save size={15} /> <Translated>Save settings</Translated></>}</button>{error && <p role="alert"><Translated>{error}</Translated></p>}</section>
     </div>
   )
 }
 
 function SettingToggle({ icon, label, description, enabled, onToggle }) {
-  return <div className="setting-toggle"><div className="setting-icon">{icon}</div><div><strong>{label}</strong><span>{description}</span></div><button type="button" className={`toggle ${enabled ? 'on' : ''}`} aria-pressed={enabled} aria-label={`Toggle ${label}`} onClick={onToggle}><span /></button></div>
+  return <div className="setting-toggle"><div className="setting-icon">{icon}</div><div><strong><Translated>{label}</Translated></strong><span><Translated>{description}</Translated></span></div><button type="button" className={`toggle ${enabled ? 'on' : ''}`} aria-pressed={enabled} aria-label={`Toggle ${label}`} onClick={onToggle}><span /></button></div>
 }
 
 export default Settings

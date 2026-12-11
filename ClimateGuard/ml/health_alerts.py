@@ -62,13 +62,13 @@ def route_notices(line, names, today=None, snapshot=None):
                 continue
             start, end = (date.fromisoformat(alert[k]) for k in ("from", "through"))
             kind = alert["kind"]
-            if kind not in ("containment", "district", "historical", "health", "flood") or (kind not in ("health", "flood") and today < start):
+            if kind not in ("containment", "district", "historical", "health", "flood", "road") or (kind not in ("health", "flood", "road") and today < start):
                 continue
-            if kind in ("health", "flood"):
+            if kind in ("health", "flood", "road"):
                 now = datetime.now(timezone.utc)
                 if not datetime.fromisoformat(alert["startsAt"]) <= now <= datetime.fromisoformat(alert["expiresAt"]):
                     continue
-            if kind not in ("historical", "health", "flood") and today > end:
+            if kind not in ("historical", "health", "flood", "road") and today > end:
                 continue
             geometry = alert.get("geometry")
             if geometry:
@@ -82,8 +82,10 @@ def route_notices(line, names, today=None, snapshot=None):
             elif kind == "containment" or canonical(alert["district"]) not in labels:
                 continue
             notice = {k: alert[k] for k in ("kind","title","district","from","through","source")}
-            if kind in ("health", "flood"):
+            if kind in ("health", "flood", "road"):
                 notice.update(issuedAt=alert.get("issuedAt", alert["startsAt"]), startsAt=alert["startsAt"], expiresAt=alert["expiresAt"])
+            if kind == "road":
+                notice["scope"] = "area" if geometry else "district"
             if kind == "containment":
                 notice["geometry"] = geometry
             matches.append(notice)

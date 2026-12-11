@@ -20,9 +20,9 @@ export default function SavedAlerts({journey}) {
     check();
     return ()=>{controller.abort();clearTimeout(timer);};
   },[journey]);
-  return <section aria-live="polite">{!result ? "Checking notices…" : <>
-    <small><Translated>Official feed ·</Translated> {result.status} <Translated>· Local coverage incomplete</Translated></small>
-    {result.notices.map(n=><p key={[n.title,n.source,n.district,n.from].join("|")}><a href={n.source} target="_blank" rel="noreferrer">{n.title}</a> · {n.district} <Translated>· through</Translated> {n.through}</p>)}
+  return <section aria-live="polite">{!result ? <Translated>Checking notices…</Translated> : <>
+    <small><Translated>Official feed ·</Translated> <Translated>{result.status}</Translated> <Translated>· Local coverage incomplete</Translated></small>
+    {result.notices.map(n=><p key={[n.kind,n.title,n.source,n.district,n.from].join("|")}><a href={n.source} target="_blank" rel="noreferrer">{n.title}</a> · {n.district} <Translated>· through</Translated> {n.through}</p>)}
     {!result.notices.length && <p><Translated>No active match in checked records. Local status unknown.</Translated></p>}
   </>}</section>;
 }

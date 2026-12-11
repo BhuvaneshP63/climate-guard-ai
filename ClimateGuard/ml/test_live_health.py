@@ -37,6 +37,21 @@ class LiveHealthTest(unittest.TestCase):
         with patch.object(live_health, "xml", side_effect=lambda u:{live_health.FEED:feed,"https://sachet.ndma.gov.in/a":alert,"https://sachet.ndma.gov.in/c":cancel}[u]):
             self.assertEqual(live_health.refresh()["notices"], [])
 
+    def test_road_bulletin_is_not_a_verified_route_closure(self):
+        url = "https://sachet.ndma.gov.in/test"
+        feed = fromstring(f"<rss><channel><item><title>Highway closure</title><link>{url}</link></item></channel></rss>")
+        alert = fromstring("""<alert><identifier>B</identifier><status>Actual</status><scope>Public</scope>
+            <msgType>Alert</msgType><sent>2020-01-01T00:00:00Z</sent><info><event>Flood</event>
+            <headline>Highway closed near bridge</headline><expires>2099-01-01T00:00:00Z</expires>
+            <area><areaDesc>Coimbatore</areaDesc></area></info></alert>""")
+        with patch.object(live_health, "xml", side_effect=[feed,alert]):
+            data = live_health.refresh()
+        matches = route_notices([[76.9558,11.0168],[77.001,11.079]], [], snapshot=data)
+        self.assertEqual([a["kind"] for a in matches], ["flood","road"])
+        self.assertEqual(matches[1]["scope"], "district")
+        self.assertEqual(matches[1]["source"], url)
+        self.assertFalse(route_notices([[80.27,13.08],[80.26,13.07]], [], snapshot=data))
+
     def test_unavailable(self):
         with patch.object(live_health, "xml", side_effect=ValueError("offline")):
             self.assertEqual(live_health.refresh()["status"], "unavailable")
