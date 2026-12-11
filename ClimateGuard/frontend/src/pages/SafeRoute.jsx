@@ -2,7 +2,8 @@ import {Translated} from "../services/language";
 import {useLanguage} from "../services/language";
 import TripForecast from "../components/TripForecast";
 import { recordJourney } from "../services/routeHistory";
-import JourneyLibrary, { sharedJourney } from "../components/JourneyLibrary";
+import {sharedJourney} from "../services/sharedJourney";
+import JourneyLibrary from "../components/JourneyLibrary";
 import { watchFreshLocation, maxStartAccuracy, coarseLocationMessage } from "../services/deviceAccuracy";
 import { readPreferences } from "../services/preferences";
 import MapExtras, { GooglePanel } from "../components/MapExtras";
@@ -37,9 +38,7 @@ import {
     MapPin,
     Search,
     AlertTriangle,
-    Clock,
     Route as RouteIcon,
-    Ruler,
     LoaderCircle
 } from "lucide-react";
 
@@ -225,11 +224,6 @@ export default function SafeRoute() {
         if (!tracking) return;
         let active = true;
         const geo = navigator.geolocation;
-        if (!geo) {
-            setGpsMessage("Location unavailable. Enter a starting place.");
-            setTracking(false);
-            return;
-        }
         let bestAccuracy = Infinity, acceptedAt = 0;
         let latest = 0, coarseWarning = "";
         const deadline = setTimeout(() => {
@@ -722,6 +716,10 @@ export default function SafeRoute() {
 
                         </div>
                         <div className="device-location"><button type="button" aria-pressed={tracking} onClick={() => {
+                            if (!tracking && !navigator.geolocation) {
+                                setGpsMessage("Location unavailable. Enter a starting place.");
+                                return;
+                            }
                             setGpsMessage(tracking ? "" : "Waiting for a location fix.");
                             setPickingStart(false); setPickingDestination(false);
                             if (!tracking) {

@@ -1,3 +1,4 @@
+import process from 'node:process'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
@@ -10,7 +11,9 @@ const proxy = {
 }
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), { name: "local-map-config", configureServer(server) {
+    server.middlewares.use("/map-config.js", (_req, res) => { res.setHeader("Content-Type", "application/javascript"); res.end(";"); });
+  } }],
   server: { proxy },
   preview: { proxy },
 })

@@ -24,6 +24,14 @@ export function GooglePanel({view, path, name, route, navPosition, navigating, p
   const [status,setStatus] = useState("");
   const [place,setPlace] = useState(null);
   const [transitSteps, setTransitSteps] = useState([]);
+  const [selection,setSelection] = useState({view,path,pin,name,route,destinationOnly});
+  if (selection.view !== view || selection.path !== path || selection.pin !== pin ||
+      selection.name !== name || selection.route !== route || selection.destinationOnly !== destinationOnly) {
+    setSelection({view,path,pin,name,route,destinationOnly});
+    setStatus("");
+    setPlace(null);
+    setTransitSteps([]);
+  }
   const [trafficMap,setTrafficMap] = useState(null);
   useEffect(() => {
     if (!trafficMap || !navPosition) return;
@@ -37,9 +45,9 @@ export function GooglePanel({view, path, name, route, navPosition, navigating, p
     return () => {radius.setMap(null);dot.setMap(null);};
   }, [trafficMap,navPosition]);
   const [follow, setFollow] = useState(true);
+  if (!navigating && !follow) setFollow(true);
   useEffect(() => {
     if (!trafficMap || !navigating) return;
-    setFollow(true);
     const listener = trafficMap.addListener("dragstart", () => setFollow(false));
     return () => {
       listener.remove();
@@ -72,20 +80,21 @@ export function GooglePanel({view, path, name, route, navPosition, navigating, p
     return () => { active = false; };
   }, []);
 
+  const previewPosition = route ? null : navPosition;
   useEffect(() => {
     if (!trafficMap) return;
     if (!path.length) return;
     const bounds = new window.google.maps.LatLngBounds();
     for (const [x,y] of path) bounds.extend({lat:y,lng:x});
-    if (!route && navPosition && pin !== "Pinned destination") {
-      const [latitude,longitude] = navPosition.point;
-      const area = new window.google.maps.Circle({center:{lat:latitude,lng:longitude},radius:Math.max(100,navPosition.accuracy)});
+    if (!route && previewPosition && pin !== "Pinned destination") {
+      const [latitude,longitude] = previewPosition.point;
+      const area = new window.google.maps.Circle({center:{lat:latitude,lng:longitude},radius:Math.max(100,previewPosition.accuracy)});
       trafficMap.fitBounds(area.getBounds(),32);
       return;
     }
     if (bounds.getNorthEast().equals(bounds.getSouthWest())) { trafficMap.setCenter(bounds.getCenter()); trafficMap.setZoom(14); }
     else trafficMap.fitBounds(bounds,32);
-  }, [trafficMap,path,route,pin]);
+  }, [trafficMap,path,route,pin,previewPosition]);
 
   useEffect(() => {
     if (!trafficMap || !pin) return;
@@ -100,7 +109,7 @@ export function GooglePanel({view, path, name, route, navPosition, navigating, p
       pinHandler.current({latitude,longitude,name:pin+" · "+latitude.toFixed(6)+", "+longitude.toFixed(6)});
     });
     return () => { listener.remove(); trafficMap.setOptions({draggableCursor:null}); };
-  }, [trafficMap,pin,path]);
+  }, [trafficMap,pin,path,navPosition?.accuracy]);
 
   const transit = view === "Public transit";
   useEffect(() => {
@@ -109,12 +118,11 @@ export function GooglePanel({view, path, name, route, navPosition, navigating, p
       return () => marker.setMap(null);
     }
     if (trafficMap && !pin && path.length) return addRouteOverlays(window.google.maps,trafficMap,path,transit ? null : route);
-  }, [trafficMap,path,route,pin,transit]);
+  }, [trafficMap,path,route,pin,transit,destinationOnly,lat,lng]);
 
   useEffect(() => {
     if (!trafficMap) return;
     let active=true, layer, panorama, transitLine;
-    setStatus(""); setPlace(null); setTransitSteps([]);
     const map = trafficMap;
     const maps = window.google.maps;
     if (view === "Satellite") map.setMapTypeId("hybrid");
@@ -176,7 +184,7 @@ export function GooglePanel({view, path, name, route, navPosition, navigating, p
       else setStatus("Map provider unavailable. Select Road map to continue.");
     });
     return ()=>{ active=false; panorama?.setVisible(false); transitLine?.setMap(null); layer?.setMap(null); };
-  },[trafficMap,view,path,name,lat,lng,pin]);
+  },[trafficMap,view,path,name,lat,lng,pin,route,destinationOnly]);
   if (!key) return <p>Google Maps integration requires a configured browser API key.</p>;
   const guide = navigating && navPosition?.guidance;
   const ta = guide?.language === "ta-IN";
