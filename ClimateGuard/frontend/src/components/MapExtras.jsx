@@ -1,3 +1,4 @@
+import {Translated} from "../services/language";
 import {useLanguage} from "../services/language";
 
 import { addRouteOverlays } from "../services/googleRouteOverlays";
@@ -184,7 +185,7 @@ export function GooglePanel({view, path, name, route, navPosition, navigating, p
       <div className="navigation-trip">{guide.minutes != null && <strong>{guide.minutes} {ta ? "நிமி" : "min"} · </strong>}
         {(guide.remaining / 1000).toFixed(1)} {ta ? "கி.மீ" : "km remaining"}
         {guide.arrival && <> · {ta ? "வருகை" : "Est. arrival"} {new Date(guide.arrival).toLocaleTimeString(guide.language,{hour:"numeric",minute:"2-digit"})}</>}
-      </div></>}</div>{navigating && !follow && <button type="button" onClick={() => setFollow(true)}>Re-centre on my location</button>}{navPosition && <small>Blue dot and shaded circle show the device estimate (±{Math.ceil(navPosition.accuracy)} m). Green marks the route start.</small>}<p role="status">{status}</p>{view === "Public transit" && transitSteps.length > 0 && <ol aria-label="Transit journey steps">
+      </div></>}</div>{navigating && !follow && <button type="button" onClick={() => setFollow(true)}><Translated>Re-centre on my location</Translated></button>}{navPosition && <small>Blue dot and shaded circle show the device estimate (±{Math.ceil(navPosition.accuracy)} m). Green marks the route start.</small>}<p role="status"><Translated>{status}</Translated></p>{view === "Public transit" && transitSteps.length > 0 && <ol aria-label="Transit journey steps">
     {transitSteps.map((step, index) => {
       const details = step.transitDetails;
       if (!details) return <li key={index}>{step.instructions || "Walk to the next stop"}</li>;
@@ -226,6 +227,6 @@ export default function MapExtras({route,previewPath,view,setView}) {
     {["Road map","Google road map","Traffic","Public transit","Satellite","Street View","Place reviews"].map(v=><button type="button" disabled={v !== "Road map" && !key} title={v !== "Road map" && !key ? "Google Maps is unavailable on this installation" : undefined} aria-pressed={view===v} key={v} onClick={()=>setView(v)}>{t(v)}</button>)}
     <button type="button" disabled={!route} onClick={save}>{t("Download route outline")}</button>
     <button type="button" disabled={!route || download==="Downloading streets…"} onClick={streets}>{t("Download offline streets and directions")}</button></div>
-    <p role="status">{download}</p>
+    <p role="status"><Translated>{download}</Translated></p>
     </section>;
 }

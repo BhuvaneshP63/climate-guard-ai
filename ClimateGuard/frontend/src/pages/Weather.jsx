@@ -1,3 +1,4 @@
+import {Translated} from "../services/language";
 import {
     CloudRain,
     CloudSun,
@@ -83,15 +84,15 @@ function Weather() {
                 <div>
 
                     <span className="dashboard-eyebrow">
-                        WEATHER MONITORING
+                        <Translated>WEATHER MONITORING</Translated>
                     </span>
 
                     <h1>
-                        Current Weather
+                        <Translated>Current Weather</Translated>
                     </h1>
 
                     <p>
-                        Live weather conditions for your selected location.
+                        <Translated>Live weather conditions for your selected location.</Translated>
                     </p>
 
                 </div>
@@ -111,7 +112,7 @@ function Weather() {
                     />
 
                     <span>
-                        Loading live weather data...
+                        <Translated>Loading live weather data...</Translated>
                     </span>
 
                 </div>
@@ -126,7 +127,7 @@ function Weather() {
                 <div className="weather-error">
 
                     <strong>
-                        Unable to load weather
+                        <Translated>Unable to load weather</Translated>
                     </strong>
 
                     <p>
@@ -151,7 +152,7 @@ function Weather() {
                         <div>
 
                             <span className="dashboard-eyebrow">
-                                CURRENT LOCATION
+                                <Translated>CURRENT LOCATION</Translated>
                             </span>
 
                             <h2>
@@ -168,8 +169,8 @@ function Weather() {
 
                     {/* MAIN WEATHER CARD */}
 
-                    {weather.source === "Open-Meteo" && <p>Weather supplied by <a href="https://open-meteo.com/">Open-Meteo</a>.</p>}
-                    {weather.source === "MET Norway" && <p>Hourly forecast from <a href="https://www.met.no/en">MET Norway</a> (CC BY 4.0) · {new Date(weather.validAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })} IST. Rainfall covers the next hour.</p>}
+                    {weather.source === "Open-Meteo" && <p><Translated>Weather supplied by</Translated> <a href="https://open-meteo.com/">Open-Meteo</a>.</p>}
+                    {weather.source === "MET Norway" && <p><Translated>Hourly forecast from</Translated> <a href="https://www.met.no/en">MET Norway</a> (CC BY 4.0) · {new Date(weather.validAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })} <Translated>IST. Rainfall covers the next hour.</Translated></p>}
                     <div className="weather-main-card">
 
                         {/* TEMPERATURE */}
@@ -181,7 +182,7 @@ function Weather() {
                             <div>
 
                                 <span>
-                                    Temperature
+                                    <Translated>Temperature</Translated>
                                 </span>
 
                                 <strong>
@@ -202,7 +203,7 @@ function Weather() {
                             <div>
 
                                 <span>
-                                    Condition
+                                    <Translated>Condition</Translated>
                                 </span>
 
                                 <strong>
@@ -234,7 +235,7 @@ function Weather() {
                             <div>
 
                                 <span>
-                                    Humidity
+                                    <Translated>Humidity</Translated>
                                 </span>
 
                                 <strong>
@@ -259,7 +260,7 @@ function Weather() {
                             <div>
 
                                 <span>
-                                    Wind Speed
+                                    <Translated>Wind Speed</Translated>
                                 </span>
 
                                 <strong>
@@ -284,7 +285,7 @@ function Weather() {
                             <div>
 
                                 <span>
-                                    Rainfall
+                                    <Translated>Rainfall</Translated>
                                 </span>
 
                                 <strong>
@@ -309,7 +310,7 @@ function Weather() {
                             <div>
 
                                 <span>
-                                    Feels Like
+                                    <Translated>Feels Like</Translated>
                                 </span>
 
                                 <strong>
@@ -332,33 +333,33 @@ function Weather() {
                             <Eye size={22} />
 
                             <h3>
-                                Weather Summary
+                                <Translated>Weather Summary</Translated>
                             </h3>
 
                         </div>
 
                         <p>
 
-                            Current conditions in{" "}
+                            <Translated>Current conditions in</Translated>{" "}
 
                             <strong>
                                 {weather.location ||
                                     locationName}
                             </strong>{" "}
 
-                            show a temperature of{" "}
+                            <Translated>show a temperature of</Translated>{" "}
 
                             <strong>
                                 {formatTemperature(weather.temperature, unit)}
                             </strong>
 
-                            , humidity of{" "}
+                            <Translated>, humidity of</Translated>{" "}
 
                             <strong>
                                 {weather.humidity}%
                             </strong>
 
-                            , and rainfall of{" "}
+                            <Translated>, and rainfall of</Translated>{" "}
 
                             <strong>
                                 {weather.rainfall == null ? "Unavailable" : weather.rainfall + " mm"}

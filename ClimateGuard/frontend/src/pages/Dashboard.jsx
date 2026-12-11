@@ -1,3 +1,4 @@
+import {Translated} from "../services/language";
 import { useLocationContext } from "../context/LocationContext"
 import { readPreferences } from "../services/preferences"
 import TerrainScene from '../components/TerrainScene'
@@ -20,15 +21,15 @@ function Dashboard() {
   return (
     <div className="dashboard-page">
       <header className="portal-heading" style={compact ? {minHeight:0,padding:16} : undefined}>
-        <div className="terrain-intro"><h1>Climate dashboard</h1><p>Explore local forecasts and compare routes across Tamil Nadu.</p>
-        <button type="button" className="portal-route" onClick={() => navigate('/route')}><Route size={18}/> Plan a route</button></div>
+        <div className="terrain-intro"><h1><Translated>Climate dashboard</Translated></h1><p>Explore local forecasts and compare routes across Tamil Nadu.</p>
+        <button type="button" className="portal-route" onClick={() => navigate('/route')}><Route size={18}/> <Translated>Plan a route</Translated></button></div>
         {!compact && <TerrainScene />}
       </header>
 
       <LocationMap toolbar />
       {location && alerts && <ActiveAlerts />}
 
-      <h2 className="portal-section-title">Explore your area</h2>
+      <h2 className="portal-section-title"><Translated>Explore your area</Translated></h2>
       <section className="dashboard-tools-grid">
         {tools.map(({ icon: Icon, title, text, path, action }) => (
           <article className="dashboard-card guide-tool" key={title}>

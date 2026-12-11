@@ -1,3 +1,4 @@
+import {Translated} from "../services/language";
 import { useEffect, useRef, useState } from "react";
 
 import { routeProgress } from "../services/routeProgress";
@@ -109,7 +110,7 @@ export default function VoiceGuidance({route, onPosition}) {
     return () => { open = false; clearTimeout(deadline); navigator.geolocation.clearWatch(watch); onPosition(null); };
   }, [active, steps, path, onPosition, language, route.distanceKm, route.durationMinutes]);
   useEffect(() => () => window.speechSynthesis?.cancel(), [route]);
-  return <div className="voice-guidance"><label>Navigation language <select value={language} disabled={active} onChange={e => {
+  return <div className="voice-guidance"><label><Translated>Navigation language</Translated> <select value={language} disabled={active} onChange={e => {
       setLanguage(e.target.value);
       try { localStorage.setItem("climateguard.navigationLanguage", e.target.value); } catch { /* Session selection still applies. */ }
     }}><option value="en-IN">English</option><option value="ta-IN">தமிழ்</option></select></label> <button type="button" disabled={!path?.length} aria-pressed={active}
@@ -124,6 +125,6 @@ export default function VoiceGuidance({route, onPosition}) {
       setActive(!active);
     }}>{active ? "Stop navigation" : "Start navigation"}</button>
     <small role="status">{message || (steps?.length ? "Turn-by-turn guidance" : "GPS route progress · Follow the highlighted road")}</small>
-    {steps?.length > 0 && <details><summary>Step-by-step directions ({steps.length})</summary>
+    {steps?.length > 0 && <details><summary><Translated>Step-by-step directions (</Translated>{steps.length})</summary>
       <ol>{steps.map((step,index) => <li key={index}>{direction(step)}</li>)}</ol></details>}</div>;
 }

@@ -1,3 +1,4 @@
+import {Translated} from "../services/language";
 import { useEffect, useState } from 'react'
 import { Circle, CircleMarker, MapContainer, Popup, Tooltip, TileLayer, useMap, useMapEvents } from 'react-leaflet'
 import 'leaflet/dist/leaflet.css'
@@ -38,10 +39,10 @@ export default function LocationMap({ place, destination, showSearch = true, too
       {Number.isFinite(accuracy) && <Circle center={[latitude, longitude]} radius={accuracy} interactive={false}
         pathOptions={{color:'#11746b',weight:1,fillOpacity:.12}}/>}
       {selected && <Recenter accuracy={accuracy} picking={Boolean(onPin)} latitude={latitude} longitude={longitude} destination={destination}/>}
-      {selected && <CircleMarker center={[latitude, longitude]} radius={9} pathOptions={{color:'#fff', weight:3, fillColor:'#08665b', fillOpacity:1}}>{destination && <Tooltip permanent direction="top">Start</Tooltip>}<Popup>{name}</Popup></CircleMarker>}
+      {selected && <CircleMarker center={[latitude, longitude]} radius={9} pathOptions={{color:'#fff', weight:3, fillColor:'#08665b', fillOpacity:1}}>{destination && <Tooltip permanent direction="top"><Translated>Start</Translated></Tooltip>}<Popup>{name}</Popup></CircleMarker>}
       {destination && <CircleMarker center={[destination.latitude, destination.longitude]} radius={9}
         pathOptions={{ color: '#fff', weight: 3, fillColor: '#934719', fillOpacity: 1 }}>
-        <Tooltip permanent direction="top">Destination</Tooltip><Popup>{destination.name}</Popup>
+        <Tooltip permanent direction="top"><Translated>Destination</Translated></Tooltip><Popup>{destination.name}</Popup>
       </CircleMarker>}
     </MapContainer>
     {selected && <footer>{failed ? 'Map tiles unavailable · ' : ''}{latitude.toFixed(4)}°, {longitude.toFixed(4)}°</footer>}

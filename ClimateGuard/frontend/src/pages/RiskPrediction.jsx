@@ -1,3 +1,4 @@
+import {Translated} from "../services/language";
 import {useLanguage} from "../services/language";
 import {useState,useEffect} from "react";
 import {useLocationContext} from "../context/LocationContext";
@@ -28,9 +29,9 @@ export default function RiskPrediction(){
       {!ready ? <p>{t("Loading forecast…")}</p> : !data ? <p>{t("Status unknown. Forecast unavailable. Try Refresh.")}</p> : <>
         <p>{data.displayName} · {data.forecastSource}</p>
         <h3>{data.riskLevel} · {data.climateScore}/100</h3>
-        <p>Heat · {data.heatRisk} · Peak {data.temperatureMetric} · {formatTemperature(data.maxTemperature,readPreferences().unit)}</p>
-        <p>Flood outlook · {data.floodRisk} · {data.maxRainfall} mm peak daily rain</p>
-        <p>River discharge · {data.riverDischarge == null ? "Unavailable" : data.riverDischarge+" m³/s"}</p>
+        <p><Translated>Heat ·</Translated> {data.heatRisk} <Translated>· Peak</Translated> {data.temperatureMetric} · {formatTemperature(data.maxTemperature,readPreferences().unit)}</p>
+        <p><Translated>Flood outlook ·</Translated> {data.floodRisk} · {data.maxRainfall} <Translated>mm peak daily rain</Translated></p>
+        <p><Translated>River discharge ·</Translated> {data.riverDischarge == null ? "Unavailable" : data.riverDischarge+" m³/s"}</p>
         <p>The index combines heat (40%) and flood outlook (60%). Street flooding and waterlogging status unknown.</p>
       </>}
     </section>

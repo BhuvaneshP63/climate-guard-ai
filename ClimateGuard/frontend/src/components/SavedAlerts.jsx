@@ -1,3 +1,4 @@
+import {Translated} from "../services/language";
 import {useEffect,useState} from "react";
 
 export default function SavedAlerts({journey}) {
@@ -20,8 +21,8 @@ export default function SavedAlerts({journey}) {
     return ()=>{controller.abort();clearTimeout(timer);};
   },[journey]);
   return <section aria-live="polite">{!result ? "Checking notices…" : <>
-    <small>Official feed · {result.status} · Local coverage incomplete</small>
-    {result.notices.map(n=><p key={[n.title,n.source,n.district,n.from].join("|")}><a href={n.source} target="_blank" rel="noreferrer">{n.title}</a> · {n.district} · through {n.through}</p>)}
-    {!result.notices.length && <p>No active match in checked records. Local status unknown.</p>}
+    <small><Translated>Official feed ·</Translated> {result.status} <Translated>· Local coverage incomplete</Translated></small>
+    {result.notices.map(n=><p key={[n.title,n.source,n.district,n.from].join("|")}><a href={n.source} target="_blank" rel="noreferrer">{n.title}</a> · {n.district} <Translated>· through</Translated> {n.through}</p>)}
+    {!result.notices.length && <p><Translated>No active match in checked records. Local status unknown.</Translated></p>}
   </>}</section>;
 }

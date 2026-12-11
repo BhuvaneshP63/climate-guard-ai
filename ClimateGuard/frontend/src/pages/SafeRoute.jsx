@@ -1,3 +1,4 @@
+import {Translated} from "../services/language";
 import {useLanguage} from "../services/language";
 import TripForecast from "../components/TripForecast";
 import { recordJourney } from "../services/routeHistory";
@@ -35,7 +36,6 @@ import {
     Navigation,
     MapPin,
     Search,
-    ShieldCheck,
     AlertTriangle,
     Clock,
     Route as RouteIcon,
@@ -641,7 +641,7 @@ export default function SafeRoute() {
                     <div>
 
                         <span className="card-label">
-                            ROUTE PLANNER
+                            <Translated>ROUTE PLANNER</Translated>
                         </span>
 
 
@@ -671,7 +671,7 @@ export default function SafeRoute() {
                             if (start.trim() && destination.trim()) handleCalculateRoute(null, startPlace, value);
                         }}>{t(label)}</button>)}
                 </div>
-                {mode === "motorcycle" && <fieldset><legend>Motorcycle preferences</legend>
+                {mode === "motorcycle" && <fieldset><legend><Translated>Motorcycle preferences</Translated></legend>
                   {[["use_highways","Prefer fewer highways"],["use_tolls","Prefer fewer toll roads"]].map(([key,label]) =>
                     <label key={key}><input type="checkbox" checked={Boolean(bikePreferences[key])}
                       onChange={event => { setBikePreferences({...bikePreferences,[key]:event.target.checked}); resetPlan(); }}/> {label} </label>)}
@@ -733,7 +733,7 @@ export default function SafeRoute() {
                             }
                             setTracking(!tracking);
                         }}>{tracking ? t("Stop live location") : t("Use my current location")}</button>
-                        <small role="status">{gpsMessage}</small></div>{Number.isFinite(startPlace?.accuracy) && <small className="gps-accuracy">Device accuracy: ±{Math.ceil(startPlace.accuracy)} m</small>}
+                        <small role="status">{gpsMessage}</small></div>{Number.isFinite(startPlace?.accuracy) && <small className="gps-accuracy"><Translated>Device accuracy: ±</Translated>{Math.ceil(startPlace.accuracy)} m</small>}
                         <button type="button" className="pin-start" aria-expanded={pickingStart} onClick={() => {
                             setPickingDestination(false); setPickingStart(!pickingStart);
                             if (!pickingStart) setTracking(false);
@@ -829,7 +829,7 @@ export default function SafeRoute() {
                                     className="loading-icon"
                                 />
 
-                                Calculating...
+                                <Translated>Calculating...</Translated>
 
                             </>
 
@@ -851,11 +851,11 @@ export default function SafeRoute() {
 
                     <div className="waypoint-tools">
                         {stops.map((stop,i) => <div className="waypoint-row" key={stop.id}>
-                            <label>Stop {i+1}</label>
+                            <label><Translated>Stop</Translated> {i+1}</label>
                             <RoutePlaceInput label={`Stop ${i+1}`} value={stop.name} onChange={(name,place) => {
                                 resetPlan(); setStops(rows => rows.map(r => r.id === stop.id ? {...r,name,place} : r));
                             }}/>
-                            <button type="button" onClick={() => {resetPlan();setStops(rows => rows.filter(r=>r.id!==stop.id));}}>Remove stop {i+1}</button>
+                            <button type="button" onClick={() => {resetPlan();setStops(rows => rows.filter(r=>r.id!==stop.id));}}><Translated>Remove stop</Translated> {i+1}</button>
                         </div>)}
                         <button type="button" disabled={stops.length >= 8} onClick={() => {
                             const row = {id:++stopId.current,name:"",place:null};
@@ -933,7 +933,7 @@ export default function SafeRoute() {
                             <div>
 
                                 <span className="card-label">
-                                    ROAD MAP
+                                    <Translated>ROAD MAP</Translated>
                                 </span>
 
 
@@ -974,7 +974,7 @@ export default function SafeRoute() {
                                     }}
                                 />
 
-                                ROUTE
+                                <Translated>ROUTE</Translated>
 
                             </span>
 
@@ -994,7 +994,7 @@ export default function SafeRoute() {
 
                             <div id="journey-map">
                               <MapExtras route={selectedRoute} view={mapView} setView={setMapView} previewPath={previewPath}/>
-                              {pin && <p role="status">{approximate && gpsMessage} Zoom in and tap the map to set your {pin === "Pinned start" ? "start" : "destination"}. <button className="pin-start" onClick={() => { if (approximate) { setTracking(false); setArea(null); setGpsMessage(""); } setPickingStart(false); setPickingDestination(false); }}>Cancel</button></p>}
+                              {pin && <p role="status">{approximate && gpsMessage} <Translated>Zoom in and tap the map to set your</Translated> {pin === "Pinned start" ? "start" : "destination"}. <button className="pin-start" onClick={() => { if (approximate) { setTracking(false); setArea(null); setGpsMessage(""); } setPickingStart(false); setPickingDestination(false); }}><Translated>Cancel</Translated></button></p>}
                             </div>
                             {mapView !== "Road map" ?
                               <GooglePanel view={mapView} path={selectedRoute?.geometry.coordinates || previewPath}
@@ -1022,7 +1022,7 @@ export default function SafeRoute() {
                                 {selectedRoute?.healthAlerts?.filter(a => a.kind === "containment" && a.geometry).map(a =>
                                     <GeoJSON key={JSON.stringify(a)} data={a.geometry}
                                         style={{color: "#bb2547", weight: 2, dashArray: "6 4", fillOpacity: 0.18}}>
-                                        <Popup><strong>{a.title}</strong><br />{a.from} to {a.through}</Popup>
+                                        <Popup><strong>{a.title}</strong><br />{a.from} <Translated>to</Translated> {a.through}</Popup>
                                     </GeoJSON>)}
 
                                 <TileLayer
@@ -1077,11 +1077,11 @@ export default function SafeRoute() {
                                     <CircleMarker key={index} center={[point.latitude, point.longitude]} radius={6}
                                         pathOptions={{ color: "#fff", weight: 2, fillColor: "#365ca1", fillOpacity: 1 }}>
                                         <Popup>
-                                            <strong>Forecast checkpoint {index + 1}</strong><br />
-                                            Heat: {point.heatRisk} · Flood: {point.floodRisk}<br />
-                                            Forecast source: {point.forecastSource || "Open-Meteo"}<br />
-                                            Peak {point.temperatureMetric || "apparent temperature"}: {point.maxTemperature} °C<br />
-                                            Peak daily rain: {point.maxRainfall} mm
+                                            <strong><Translated>Forecast checkpoint</Translated> {index + 1}</strong><br />
+                                            <Translated>Heat:</Translated> {point.heatRisk} <Translated>· Flood:</Translated> {point.floodRisk}<br />
+                                            <Translated>Forecast source:</Translated> {point.forecastSource || "Open-Meteo"}<br />
+                                            <Translated>Peak</Translated> {point.temperatureMetric || "apparent temperature"}: {point.maxTemperature} °C<br />
+                                            <Translated>Peak daily rain:</Translated> {point.maxRainfall} mm
                                         </Popup>
                                     </CircleMarker>
                                 ))}
@@ -1109,7 +1109,7 @@ export default function SafeRoute() {
                                         <Popup>
 
                                             <strong>
-                                                Starting Point
+                                                <Translated>Starting Point</Translated>
                                             </strong>
 
                                             <br />
@@ -1168,7 +1168,7 @@ export default function SafeRoute() {
                                     <Circle center={devicePosition.point} radius={devicePosition.accuracy} interactive={false}
                                         pathOptions={{color:"#1778d4",weight:1,fillOpacity:0.10}} />
                                     <CircleMarker center={devicePosition.point} radius={8} pathOptions={{color:"white",fillColor:"#176bcc",fillOpacity:1}}>
-                                        <Popup>Device estimate · ±{Math.ceil(devicePosition.accuracy)} m</Popup>
+                                        <Popup><Translated>Device estimate · ±</Translated>{Math.ceil(devicePosition.accuracy)} m</Popup>
                                     </CircleMarker>
                                 </>}
                             </MapContainer>}
@@ -1194,7 +1194,7 @@ export default function SafeRoute() {
                     >
 
                         <span className="card-label">
-                            SELECTED ROUTE
+                            <Translated>SELECTED ROUTE</Translated>
                         </span>
 
 
@@ -1204,7 +1204,7 @@ export default function SafeRoute() {
                                     "8px"
                             }}
                         >
-                            Route {selectedRoute.routeNumber} overview
+                            <Translated>Route</Translated> {selectedRoute.routeNumber} <Translated>overview</Translated>
                         </h2>
 
 
@@ -1223,16 +1223,16 @@ export default function SafeRoute() {
 
 
                         <section className="pandemic-status" aria-label="Pandemic conditions">
-                            <h3>Public-health alerts</h3>
+                            <h3><Translated>Public-health alerts</Translated></h3>
                             <p><strong>{selectedRoute.healthAlerts?.some(a => a.kind !== "historical")
                                 ? "Matching public-health notice on this journey"
                                 : routeData.liveHealth?.status === "checked" ? "No matching current advisory in the checked records"
                                 : "Current advisory coverage unknown"}</strong></p>
-                            <details><summary>Sources and update times</summary>
-                                <p>NDMA feed: {routeData.liveHealth?.status || "unavailable"}</p>
-                                {routeData.liveHealth && <p>Last attempt: {new Date(routeData.liveHealth.checkedAt).toLocaleString("en-IN", {timeZone:"Asia/Kolkata"})} IST · <a href={routeData.liveHealth.source}>Official feed</a></p>}
-                                {routeData.liveHealth?.lastSuccessAt && <p>Last successful check: {new Date(routeData.liveHealth.lastSuccessAt).toLocaleString("en-IN", {timeZone:"Asia/Kolkata"})} IST</p>}
-                                {routeData.healthCheckedAt && <p>Imported records checked: {new Date(routeData.healthCheckedAt).toLocaleString("en-IN", {timeZone:"Asia/Kolkata"})} IST</p>}
+                            <details><summary><Translated>Sources and update times</Translated></summary>
+                                <p><Translated>NDMA feed:</Translated> {routeData.liveHealth?.status || "unavailable"}</p>
+                                {routeData.liveHealth && <p><Translated>Last attempt:</Translated> {new Date(routeData.liveHealth.checkedAt).toLocaleString("en-IN", {timeZone:"Asia/Kolkata"})} IST · <a href={routeData.liveHealth.source}><Translated>Official feed</Translated></a></p>}
+                                {routeData.liveHealth?.lastSuccessAt && <p><Translated>Last successful check:</Translated> {new Date(routeData.liveHealth.lastSuccessAt).toLocaleString("en-IN", {timeZone:"Asia/Kolkata"})} IST</p>}
+                                {routeData.healthCheckedAt && <p><Translated>Imported records checked:</Translated> {new Date(routeData.healthCheckedAt).toLocaleString("en-IN", {timeZone:"Asia/Kolkata"})} IST</p>}
                             </details>
                             {routeData.liveHealth?.status === "cached" && <p>Cached advisories. Recent updates or cancellations could be missing.</p>}
                             {(selectedRoute.healthAlerts || []).map(alert => (
@@ -1240,21 +1240,21 @@ export default function SafeRoute() {
                                     <strong>{alert.kind === "containment" ? "Route intersects an active containment zone" :
                                         alert.kind === "health" ? "Public-health advisory" : alert.kind === "district" ? "District advisory" : "Historical district report"}</strong>
                                     <p>{alert.district} · {alert.title}</p>
-                                    <small>{alert.from} to {alert.through} · {alert.source ? <a href={alert.source} target="_blank" rel="noreferrer">Official notice</a> : "Source unavailable"}</small>
+                                    <small>{alert.from} <Translated>to</Translated> {alert.through} · {alert.source ? <a href={alert.source} target="_blank" rel="noreferrer"><Translated>Official notice</Translated></a> : "Source unavailable"}</small>
                                 </article>
                             ))}
                             {!selectedRoute.healthAlerts?.some(alert => alert.kind === "containment") &&
                                 <p>Containment status unknown. Local orders may be missing, including in districts along the route.</p>}
                         </section>
                         <section className="flood-outlook" aria-label="Flood forecast">
-                            <h3>Three-day flood outlook <span>{selectedRoute.floodRisk || "Unknown"}</span></h3>
+                            <h3><Translated>Three-day flood outlook</Translated> <span>{selectedRoute.floodRisk || "Unknown"}</span></h3>
                             <dl>{[["Highest daily rainfall", "maxRainfall", "mm"], ["Peak river discharge", "riverDischarge", "m³/s"]].map(([label,key,unit]) => {
                                 const readings = (selectedRoute.riskPoints || []).map(point => point[key]).filter(Number.isFinite);
                                 return <div key={key}><dt>{label}</dt><dd>{readings.length ? Math.max(...readings) + " " + unit : "Unavailable"}</dd></div>;
                             })}</dl>
                             {(selectedRoute.floodNotices || []).map(notice => <p key={notice.source + notice.title + notice.district}>
                                 <a href={notice.source} target="_blank" rel="noreferrer">{notice.title}</a> · {notice.district}<br/>
-                                Issued {notice.issuedAt || notice.from} · Valid through {notice.expiresAt || notice.through}
+                                <Translated>Issued</Translated> {notice.issuedAt || notice.from} <Translated>· Valid through</Translated> {notice.expiresAt || notice.through}
                             </p>)}
                             {!selectedRoute.floodNotices?.length && <p>Local flood evidence: no matching official report available. Road closure status unknown.</p>}
                             <small>Forecast across sampled checkpoints. Road flooding has not been verified.</small>
@@ -1298,7 +1298,7 @@ export default function SafeRoute() {
                         />
 
                         <h2>
-                            Available Routes
+                            <Translated>Available Routes</Translated>
                         </h2>
 
                     </div>
@@ -1311,8 +1311,8 @@ export default function SafeRoute() {
                                 const districts = [...new Set((route.healthAlerts || []).filter(a => a.kind === "district").map(a => a.district))];
                                 return <tr key={route.routeNumber}>
                                     <th scope="row"><button type="button" aria-pressed={selectedRoute?.routeNumber === route.routeNumber}
-                                        onClick={() => setSelectedRoute(route)}>Route {route.routeNumber}</button></th>
-                                    <td>{Math.round(route.durationMinutes)} min · {route.distanceKm} km</td>
+                                        onClick={() => setSelectedRoute(route)}><Translated>Route</Translated> {route.routeNumber}</button></th>
+                                    <td>{Math.round(route.durationMinutes)} <Translated>min ·</Translated> {route.distanceKm} <Translated>km</Translated></td>
                                     <td>{compareHealth(route, routes)}</td>
                                     <td>{districts.length ? districts.join(", ") : "None matched in checked records"}</td>
                                     <td>{route.floodRisk || "Unknown"}</td>
@@ -1352,7 +1352,7 @@ export default function SafeRoute() {
 
 
                             <h2>
-                                Plan your journey
+                                <Translated>Plan your journey</Translated>
                             </h2>
 
 

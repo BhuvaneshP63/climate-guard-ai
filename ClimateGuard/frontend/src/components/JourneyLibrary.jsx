@@ -1,3 +1,4 @@
+import {Translated} from "../services/language";
 import SavedAlerts from "./SavedAlerts";
 import {useState} from "react";
 
@@ -34,17 +35,17 @@ export default function JourneyLibrary({journey,route}) {
   return <section aria-label="Saved journeys">
     <button type="button" disabled={!valid(journey)} onClick={() => {
       if (persist([{...journey,line:route?.geometry?.coordinates},...saved.filter(item => url(item) !== url(journey))])) setMessage("Journey saved on this device.");
-    }}>Save journey</button>
+    }}><Translated>Save journey</Translated></button>
     <button type="button" disabled={!valid(journey)} onClick={async () => {
       try { await navigator.clipboard.writeText(url(journey)); setMessage("Journey link copied, including your stops."); }
       catch { setMessage(url(journey)); }
-    }}>Copy journey link</button>
-    <p role="status" style={{overflowWrap:"anywhere"}}>{message}</p>
+    }}><Translated>Copy journey link</Translated></button>
+    <p role="status" style={{overflowWrap:"anywhere"}}><Translated>{message}</Translated></p>
     {saved.map((item,index) => <div key={index}><a href={url(item)} onClick={event => {
       event.preventDefault(); location.assign(url(item)); location.reload();
     }}>{item.start.name} → {item.destination.name} ({item.mode})</a>{" "}
-      <button type="button" onClick={() => persist(saved.filter((_,i) => i !== index))}>Remove</button>
-      {item.line && <label><input type="checkbox" checked={!!item.watch} onChange={e=>persist(saved.map((v,i)=>i===index?{...v,watch:e.target.checked}:v))}/> Check official alerts while planner is open</label>}
+      <button type="button" onClick={() => persist(saved.filter((_,i) => i !== index))}><Translated>Remove</Translated></button>
+      {item.line && <label><input type="checkbox" checked={!!item.watch} onChange={e=>persist(saved.map((v,i)=>i===index?{...v,watch:e.target.checked}:v))}/> <Translated>Check official alerts while planner is open</Translated></label>}
       {item.watch && item.line && <SavedAlerts journey={item}/>}</div>)}
   </section>;
 }
