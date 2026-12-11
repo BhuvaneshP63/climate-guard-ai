@@ -1,6 +1,7 @@
 """Local snapshot of dated health notices. All geometry uses GeoJSON lon/lat."""
 import json
 import os
+from districts import canonical, crossed
 from datetime import date, datetime, timezone, timedelta
 from pathlib import Path
 from urllib.parse import urlparse
@@ -52,7 +53,8 @@ def route_notices(line, names, today=None, snapshot=None):
     today = today or datetime.now(timezone(timedelta(hours=5, minutes=30))).date()
     snapshot = read_snapshot() if snapshot is None else snapshot
     matches = []
-    labels = {part.strip().casefold() for name in names for part in name.split(",")}
+    labels = {canonical(part) for name in names for part in name.split(",")}
+    labels.update(crossed(line))
     for alert in snapshot["notices"]:
         try:
             url = urlparse(alert["source"])
@@ -77,7 +79,7 @@ def route_notices(line, names, today=None, snapshot=None):
                     continue
                 if not any(touches(line, polygon) for polygon in polygons):
                     continue
-            elif kind == "containment" or alert["district"].casefold() not in labels:
+            elif kind == "containment" or canonical(alert["district"]) not in labels:
                 continue
             notice = {k: alert[k] for k in ("kind","title","district","from","through","source")}
             if kind in ("health", "flood"):
