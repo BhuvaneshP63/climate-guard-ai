@@ -200,7 +200,7 @@ export default function SafeRoute() {
     const [startPlace, setStartPlace] = useState(shared ? shared.start.place : params.get("start") ? null : defaultStart);
     const [stops, setStops] = useState(() => shared?.stops.map((stop,i) => ({...stop,id:i+1})) || []);
     const stopId = useRef(stops.length);
-    const [mapView,setMapView] = useState((import.meta.env.VITE_GOOGLE_MAPS_API_KEY) ? "Google road map" : "Road map");
+    const [mapView,setMapView] = useState((window.climateGuardMapsKey || import.meta.env.VITE_GOOGLE_MAPS_API_KEY) ? "Google road map" : "Road map");
     const [bikePreferences, setBikePreferences] = useState({});
     const [mode, setMode] = useState(shared?.mode || "car");
     const [navPosition, setNavPosition] = useState(null);
@@ -991,7 +991,7 @@ export default function SafeRoute() {
                         >
 
                             <div id="journey-map">
-                              <MapExtras route={selectedRoute} view={mapView} setView={setMapView} previewPath={previewPath}/>
+                              <MapExtras mode={mode} stops={stops} route={selectedRoute} view={mapView} setView={setMapView} previewPath={previewPath}/>
                               {pin && <p role="status">{approximate && gpsMessage} <Translated>Zoom in and tap the map to set your</Translated> {pin === "Pinned start" ? "start" : "destination"}. <button className="pin-start" onClick={() => { if (approximate) { setTracking(false); setArea(null); setGpsMessage(""); } setPickingStart(false); setPickingDestination(false); }}><Translated>Cancel</Translated></button></p>}
                             </div>
                             {mapView !== "Road map" ?

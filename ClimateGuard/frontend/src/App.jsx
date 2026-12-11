@@ -1,4 +1,6 @@
 import DashboardLayout from "./components/layout/DashboardLayout";
+import {useEffect} from "react";
+import {monitorAlerts} from "./services/backgroundAlerts";
 import {
     BrowserRouter,
     Navigate,
@@ -17,6 +19,7 @@ import SafeRoute from "./pages/SafeRoute";
 import { LocationProvider } from "./context/LocationProvider";
 
 function App() {
+    useEffect(monitorAlerts, []);
     return (
         <BrowserRouter>
 

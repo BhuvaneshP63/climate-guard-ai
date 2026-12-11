@@ -1,8 +1,10 @@
+import solver from "./offlineRouting.js?raw";
+import controls from "./offlineControls.txt?raw";
 import leafletCode from "leaflet/dist/leaflet.js?raw";
 import leafletCss from "leaflet/dist/leaflet.css?raw";
 import {streetQuery} from "./streetQuery.js";
 
-export async function streetMapFile(route) {
+export async function streetMapFile(route,mode,stops=[]) {
   const path = route.geometry.coordinates;
   const bounds = path.reduce(([s,w,n,e],[x,y])=>[Math.min(s,y),Math.min(w,x),Math.max(n,y),Math.max(e,x)],
     [90,180,-90,-180]);
@@ -18,7 +20,7 @@ export async function streetMapFile(route) {
     if (!response.ok) throw Error();
     const data = await response.json();
     if (data.remark) throw Error();
-    streets = data.elements.filter(w=>Array.isArray(w.geometry)).map(w=>[w.tags?.name || w.tags?.["name:ta"] || "",w.geometry.map(p=>[p.lat,p.lon])]);
+    streets = data.elements.filter(w=>Array.isArray(w.geometry)).map(w=>[w.tags?.name || w.tags?.["name:ta"] || "",w.geometry.map(p=>[p.lat,p.lon]),w.nodes,w.tags]);
   } catch {
     // Limit the raw OSM extract to a small area to keep downloads manageable.
     if ((n-s+.008)*(e-w+.008) > .001) throw Error("Street service is busy. Try again or download the route outline.");
@@ -28,13 +30,13 @@ export async function streetMapFile(route) {
     const {elements} = await response.json();
     const nodes = new Map(elements.filter(e=>e.type==="node").map(node=>[node.id,[node.lat,node.lon]]));
     streets = elements.filter(e=>e.type==="way" && e.tags?.highway && e.nodes?.every(id=>nodes.has(id)))
-      .map(way=>[way.tags.name || way.tags["name:ta"] || "", way.nodes.map(id=>nodes.get(id))]);
+      .map(way=>[way.tags.name || way.tags["name:ta"] || "", way.nodes.map(id=>nodes.get(id)),way.nodes,way.tags]);
   }
   if (!streets.length) throw Error("Street coverage unavailable for this route.");
-  const payload=JSON.stringify({streets,path:path.map(([x,y])=>[y,x]),steps:route.steps || []}).replaceAll("<","\\u003c");
+  const payload=JSON.stringify({streets,mode,stops,path:path.map(([x,y])=>[y,x]),steps:route.steps || []}).replaceAll("<","\\u003c");
   const html='<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ClimateGuard offline streets</title><style>'+leafletCss+
-    'body{margin:0;background:#172a40;color:white;font:16px system-ui}#map{height:66vh;background:#e6eef0}section{padding:1rem}</style><div id="map"></div><section><h1>Saved journey</h1><p>Nearby streets along the saved route only. Live traffic and rerouting are unavailable offline. · Saved '+new Date().toISOString()+' · Tap a street for its name.</p><ol id="steps"></ol></section><script>'+leafletCode.replace(/<\/script/gi,"<\\/script")+
+    'body{margin:0;background:#172a40;color:white;font:16px system-ui}#map{height:66vh;background:#e6eef0}section{padding:1rem}</style><div id="map"></div><section><h1>Saved journey</h1><p>Nearby streets along the saved route only. For an alternative to the saved destination, select a new start on the map. All saved stops are included. Offline estimates use nearby mapped junctions and may miss turn restrictions, closures and live traffic. Verify signs. · Saved '+new Date().toISOString()+' · Tap a street for its name.</p><button id="pick">Choose new start</button> <button id="restore">Restore journey</button><p role="status" id="feedback"></p><ol id="steps"></ol></section><script>'+leafletCode.replace(/<\/script/gi,"<\\/script")+
     '</script><script type="application/json" id="data">'+payload+'</script><script>'+
-    'const d=JSON.parse(document.getElementById("data").textContent);const map=L.map("map",{preferCanvas:true,maxZoom:20,minZoom:3});map.attributionControl.addAttribution("© OpenStreetMap contributors · openstreetmap.org/copyright");for(const [name,coords] of d.streets){const line=L.polyline(coords,{color:"#64748b",weight:3}).addTo(map);if(name){const label=document.createElement("span");label.textContent=name;line.bindTooltip(label,{sticky:true});line.bindPopup(label.cloneNode(true))}}const route=L.polyline(d.path,{color:"#2563eb",weight:5,interactive:false}).addTo(map);map.fitBounds(route.getBounds(),{padding:[18,18]});for(const pt of [d.path[0],d.path.at(-1)])L.circleMarker(pt,{radius:5}).addTo(map);for(const step of d.steps){const li=document.createElement("li");li.textContent=step.instruction||[step.type,step.modifier,step.road].filter(Boolean).join(" ");document.getElementById("steps").append(li)}</script></html>';
+    'const d=JSON.parse(document.getElementById("data").textContent);const map=L.map("map",{preferCanvas:true,maxZoom:20,minZoom:3});map.attributionControl.addAttribution("© OpenStreetMap contributors · openstreetmap.org/copyright");for(const [name,coords] of d.streets){const line=L.polyline(coords,{color:"#64748b",weight:3}).addTo(map);if(name){const label=document.createElement("span");label.textContent=name;line.bindTooltip(label,{sticky:true});line.bindPopup(label.cloneNode(true))}}const route=L.polyline(d.path,{color:"#2563eb",weight:5,interactive:false}).addTo(map);map.fitBounds(route.getBounds(),{padding:[18,18]});for(const pt of [d.path[0],d.path.at(-1)])L.circleMarker(pt,{radius:5}).addTo(map);for(const step of d.steps){const li=document.createElement("li");li.textContent=step.instruction||[step.type,step.modifier,step.road].filter(Boolean).join(" ");document.getElementById("steps").append(li)}'+solver.replace("export function","function")+controls+'</script></html>';
   return new Blob([html],{type:"text/html;charset=utf-8"});
 }

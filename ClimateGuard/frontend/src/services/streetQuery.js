@@ -24,8 +24,8 @@ function simplify(path) {
 
 export function streetQuery(path,[s,w,n,e]) {
   if ((n-s+.008)*(e-w+.008)<=.001) {
-    return "[out:json][timeout:20];way[highway]("+[s-.004,w-.004,n+.004,e+.004].join(",")+");out tags geom;";
+    return "[out:json][timeout:20];way[highway]("+[s-.004,w-.004,n+.004,e+.004].join(",")+");out body geom;";
   }
   const points=simplify(path).map(([lng,lat])=>lat.toFixed(5)+","+lng.toFixed(5));
-  return "[out:json][timeout:50];way[highway](around:150,"+points.join(",")+");out tags geom;";
+  return "[out:json][timeout:50];way[highway](around:150,"+points.join(",")+");out body geom;";
 }

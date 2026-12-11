@@ -5,7 +5,7 @@ import { addRouteOverlays } from "../services/googleRouteOverlays";
 import { useEffect, useRef, useState } from "react";
 import { offlineMap } from "../services/offlineMap";
 
-const key = import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
+const key = window.climateGuardMapsKey || import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
 let loading;
 function googleMaps() {
   if (window.google?.maps?.importLibrary) return Promise.resolve(window.google.maps);
@@ -212,7 +212,7 @@ export function GooglePanel({view, path, name, route, navPosition, navigating, p
   </section>}</>;
 }
 
-export default function MapExtras({route,previewPath,view,setView}) {
+export default function MapExtras({mode,stops,route,previewPath,view,setView}) {
   const {t}=useLanguage();
 
   const path=route?.geometry?.coordinates || previewPath;
@@ -221,7 +221,7 @@ export default function MapExtras({route,previewPath,view,setView}) {
     setDownload("Downloading streets…");
     try {
       const {streetMapFile}=await import("../services/offlineStreets");
-      const url=URL.createObjectURL(await streetMapFile(route));
+      const url=URL.createObjectURL(await streetMapFile(route,mode,stops.map(s=>[s.place.latitude,s.place.longitude])));
       const a=document.createElement("a"); a.href=url; a.download="climateguard-offline-streets.html"; a.click();
       setTimeout(()=>URL.revokeObjectURL(url),2000); setDownload("Open the downloaded HTML file to use it offline.");
     } catch (error) {setDownload(error.message || "Street download failed.");}

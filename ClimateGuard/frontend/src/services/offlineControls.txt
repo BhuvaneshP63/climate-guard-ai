@@ -1,0 +1,44 @@
+
+const pick=document.getElementById("pick"), feedback=document.getElementById("feedback");
+const steps=document.getElementById("steps"), original=steps.cloneNode(true);
+let selecting=false, alternative, startMarker;
+function clearAlternative(){
+  if(alternative) alternative.remove();
+  if(startMarker) startMarker.remove();
+  route.setStyle({opacity:1});
+  steps.replaceChildren(...original.cloneNode(true).childNodes);
+}
+function selectStart(enabled){
+  selecting=enabled;
+  pick.textContent=enabled?"Cancel selection":"Choose new start";
+  map.getContainer().style.cursor=enabled?"crosshair":"";
+  feedback.textContent=enabled?"Tap a nearby street to reroute offline.":"";
+}
+pick.onclick=()=>selectStart(!selecting);
+document.getElementById("restore").onclick=()=>{
+  selectStart(false);
+  clearAlternative();
+  map.fitBounds(route.getBounds(),{padding:[18,18]});
+};
+map.on("click",event=>{
+  if(!selecting) return;
+  selectStart(false);
+  const {lat,lng}=event.latlng;
+  const result=offlineRoute(d.streets,d.mode,[[lat,lng],...d.stops,d.path.at(-1)]);
+  if(!result || result.line.length<2){
+    feedback.textContent="No connected alternative found in the downloaded area. Current route unchanged.";
+    return;
+  }
+  clearAlternative();
+  route.setStyle({opacity:.18});
+  alternative=L.polyline(result.line,{color:"#047857",weight:6,interactive:false}).addTo(map);
+  startMarker=L.circleMarker(result.line[0],{color:"#047857",radius:8}).addTo(map);
+  map.fitBounds(alternative.getBounds(),{padding:[18,18]});
+  steps.replaceChildren();
+  for(const road of result.roads){
+    const li=document.createElement("li");
+    li.textContent=(road.name || "Unnamed road")+" · "+Math.round(road.distance)+" m";
+    steps.append(li);
+  }
+  feedback.textContent="Offline estimate · "+d.mode+" · "+(result.length/1000).toFixed(2)+" km · Green line starts at the nearest mapped node.";
+});
