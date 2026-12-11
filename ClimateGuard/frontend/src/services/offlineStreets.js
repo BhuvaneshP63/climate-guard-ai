@@ -8,11 +8,25 @@ export async function streetMapFile(route) {
   const [s,w,n,e]=bounds;
   if ((n-s+.008)*(e-w+.008)>.035) throw Error("Choose a shorter route for an offline street download.");
   const query = "[out:json][timeout:20];way[highway]("+[s-.004,w-.004,n+.004,e+.004].join(",")+");out tags geom;";
-  const response=await fetch("https://overpass-api.de/api/interpreter?"+new URLSearchParams({data:query}),{signal:AbortSignal.timeout(35000)});
-  if(!response.ok) throw Error("Street download unavailable. Retry when connected.");
-  const data=await response.json();
-  if(data.remark || !data.elements?.length) throw Error("Street coverage unavailable for this route.");
-  const streets=data.elements.filter(w=>Array.isArray(w.geometry)).map(w=>[w.tags?.name || w.tags?.["name:ta"] || "",w.geometry.map(p=>[p.lat,p.lon])]);
+  let streets;
+  try {
+    const response = await fetch("https://overpass-api.de/api/interpreter?" + new URLSearchParams({data:query}), {signal:AbortSignal.timeout(18000)});
+    if (!response.ok) throw Error();
+    const data = await response.json();
+    if (data.remark) throw Error();
+    streets = data.elements.filter(w=>Array.isArray(w.geometry)).map(w=>[w.tags?.name || w.tags?.["name:ta"] || "",w.geometry.map(p=>[p.lat,p.lon])]);
+  } catch {
+    // Limit the raw OSM extract to a small area to keep downloads manageable.
+    if ((n-s+.008)*(e-w+.008) > .001) throw Error("Street service is busy. Try again or download the route outline.");
+    const params = new URLSearchParams({bbox:[w-.004,s-.004,e+.004,n+.004].join(",")});
+    const response = await fetch("https://api.openstreetmap.org/api/0.6/map.json?"+params,{signal:AbortSignal.timeout(30000)});
+    if (!response.ok) throw Error("Street download unavailable. Try again later.");
+    const {elements} = await response.json();
+    const nodes = new Map(elements.filter(e=>e.type==="node").map(node=>[node.id,[node.lat,node.lon]]));
+    streets = elements.filter(e=>e.type==="way" && e.tags?.highway && e.nodes?.every(id=>nodes.has(id)))
+      .map(way=>[way.tags.name || way.tags["name:ta"] || "", way.nodes.map(id=>nodes.get(id))]);
+  }
+  if (!streets.length) throw Error("Street coverage unavailable for this route.");
   const payload=JSON.stringify({streets,path:path.map(([x,y])=>[y,x]),steps:route.steps || []}).replaceAll("<","\\u003c");
   const html='<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ClimateGuard offline streets</title><style>'+leafletCss+
     'body{margin:0;background:#172a40;color:white;font:16px system-ui}#map{height:66vh;background:#e6eef0}section{padding:1rem}</style><div id="map"></div><section><h1>Saved journey</h1><p>Offline streets · Saved '+new Date().toISOString()+' · Tap a street for its name.</p><ol id="steps"></ol></section><script>'+leafletCode.replace(/<\/script/gi,"<\\/script")+

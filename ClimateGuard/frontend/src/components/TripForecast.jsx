@@ -45,14 +45,14 @@ export default function TripForecast({route,mode,stops}) {
       if(date) jobs.push(drivingTime(route,stops,departure));
     }
     const [weather,now,later]=await Promise.allSettled(jobs);
-    setResult({date,route,weather:weather.value,now:now?.value,later:later?.value});
+    setResult({date,route,weather:weather.value,now:now?.value,later:later?.value,denied:[now,later].some(r=>String(r?.reason).includes("PERMISSION_DENIED"))});
     setBusy(false);
   }
   return <details><summary>Departure time and checkpoint outlook</summary>
     <label>Departure (local time, optional) <input type="datetime-local" value={date} onChange={e=>setDate(e.target.value)}/></label>
     <button type="button" disabled={busy || !!date && Date.parse(date)<Date.now()} onClick={check}>{busy?"Checking…":"Check journey"}</button>
     {result?.route===route && date===result.date && <section aria-live="polite">
-      {mode==="car" && <><h3>Google driving estimate with traffic</h3><p>Google may select a different road route.</p><p>Leave now · {result.now||"Unavailable"}</p>{date && <p>Leave later · {result.later||"Unavailable"}</p>}</>}
+      {mode==="car" && <><h3>Google driving estimate with traffic</h3><p>Google may select a different road route.</p>{result.denied && <p>Google denied Routes API access for this website. Traffic time is unavailable.</p>}<p>Leave now · {result.now||"Unavailable"}</p>{date && <p>Leave later · {result.later||"Unavailable"}</p>}</>}
       <h3>Open-Meteo hourly outlook</h3><p>Arrival times use average speed along the selected route.</p>
       {result.weather ? <ol>{result.weather.map(({time,temp,rain},i)=><li key={i}>{new Date(time).toLocaleString()} · {Number.isFinite(temp) && Number.isFinite(rain) ?
         temp+" °C feels like · "+rain+" mm hourly rain · Heat "+["LOW","MODERATE","HIGH","CRITICAL"][[30,35,40].filter(n=>temp>=n).length] : "Status unknown"}</li>)}</ol> : <p>Forecast unavailable.</p>}
