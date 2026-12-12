@@ -28,11 +28,11 @@ export default function RiskPrediction(){
     <section className="dashboard-card" aria-live="polite"><h2>{t("Three-day forecast")}</h2>
       {!ready ? <p>{t("Loading forecast…")}</p> : !data ? <p>{t("Status unknown. Forecast unavailable. Try Refresh.")}</p> : <>
         <p>{data.displayName} · {data.forecastSource}</p>
-        <h3>{data.riskLevel} · {data.climateScore}/100</h3>
-        <p><Translated>Heat ·</Translated> {data.heatRisk} <Translated>· Peak</Translated> {data.temperatureMetric} · {formatTemperature(data.maxTemperature,readPreferences().unit)}</p>
-        <p><Translated>Flood outlook ·</Translated> {data.floodRisk} · {data.maxRainfall} <Translated>mm peak daily rain</Translated></p>
+        <h3>{t(data.riskLevel)} · {data.climateScore}/100</h3>
+        <p><Translated>Heat ·</Translated> {t(data.heatRisk)} <Translated>· Peak</Translated> {data.temperatureMetric} · {formatTemperature(data.maxTemperature,readPreferences().unit)}</p>
+        <p><Translated>Flood outlook ·</Translated> {t(data.floodRisk)} · {data.maxRainfall} <Translated>mm peak daily rain</Translated></p>
         <p><Translated>River discharge ·</Translated> {data.riverDischarge == null ? "Unavailable" : data.riverDischarge+" m³/s"}</p>
-        <p>The index combines heat (40%) and flood outlook (60%). Street flooding and waterlogging status unknown.</p>
+        <p><Translated>The index combines heat (40%) and flood outlook (60%). Street flooding and waterlogging status unknown.</Translated></p>
       </>}
     </section>
   </section>;

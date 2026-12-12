@@ -1,8 +1,10 @@
+import {useLanguage} from "../services/language";
 import { useEffect, useId, useState } from 'react'
 import { suggestions, tamilNaduPlaces } from '../services/tamilNaduPlaces'
 import '../styles/location.css'
 
 export default function RoutePlaceInput({ label, value, onChange }) {
+  const {t}=useLanguage();
   const id = useId()
   const [open, setOpen] = useState(false)
   const [reply, setReply] = useState(null)
@@ -51,7 +53,7 @@ export default function RoutePlaceInput({ label, value, onChange }) {
   }}>
     <input aria-label={label} role="combobox" aria-autocomplete="list" aria-expanded={visible}
       aria-controls={visible ? id : undefined} aria-activedescendant={visible && matches[index] ? id + index : undefined}
-      placeholder="Village or locality, district" autoComplete="off" value={value}
+      placeholder={t("Village or locality, district")} autoComplete="off" value={value}
       onFocus={() => setOpen(true)} onKeyDown={keyDown}
       onChange={e => { onChange(e.target.value, null); setIndex(-1); setOpen(true) }}/>
     {visible && <div className="tn-options">
@@ -62,7 +64,7 @@ export default function RoutePlaceInput({ label, value, onChange }) {
           {matches.some((other, j) => j !== i && other.name === place.name) &&
             <small>{place.latitude.toFixed(4)}, {place.longitude.toFixed(4)}</small>}
         </button>)}</div>
-      <small role="status">{!current ? 'Searching Tamil Nadu…' : current.offline ? 'Online search unavailable. Local matches are shown.' : !matches.length ? 'No matches. Try a nearby town or another spelling.' : ''}</small>
+      <small role="status">{t(!current ? 'Searching Tamil Nadu…' : current.offline ? 'Online search unavailable. Local matches are shown.' : !matches.length ? 'No matches. Try a nearby town or another spelling.' : '')}</small>
     </div>}
   </div>
 }

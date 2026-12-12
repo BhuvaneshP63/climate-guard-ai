@@ -188,7 +188,7 @@ function getRiskColor(
 // ============================================================
 
 export default function SafeRoute() {
-  const {t}=useLanguage();
+  const {t,language}=useLanguage();
 
     // --------------------------------------------------------
     const { location, setDeviceLocation } = useLocationContext();
@@ -668,7 +668,7 @@ export default function SafeRoute() {
                 {mode === "motorcycle" && <fieldset><legend><Translated>Motorcycle preferences</Translated></legend>
                   {[["use_highways","Prefer fewer highways"],["use_tolls","Prefer fewer toll roads"]].map(([key,label]) =>
                     <label key={key}><input type="checkbox" checked={Boolean(bikePreferences[key])}
-                      onChange={event => { setBikePreferences({...bikePreferences,[key]:event.target.checked}); resetPlan(); }}/> {label} </label>)}
+                      onChange={event => { setBikePreferences({...bikePreferences,[key]:event.target.checked}); resetPlan(); }}/> {t(label)} </label>)}
                 </fieldset>}
                 <form
                     onSubmit={
@@ -898,8 +898,8 @@ export default function SafeRoute() {
                             ["Flood risk", selectedRoute.floodRisk || "Unknown"],
                             ["Heat risk", selectedRoute.heatRisk || "Unknown"],
                             ["Heat and flood score", Number.isFinite(selectedRoute.climateScore) ? Math.round(selectedRoute.climateScore) + " / 100" : "Unavailable"],
-                            ["Three-day forecast coverage", Number.isInteger(selectedRoute.sampledCheckpoints) ? selectedRoute.assessedCheckpoints + " of " + selectedRoute.sampledCheckpoints + " checkpoints" : "Unknown"],
-                        ].map(([label,value]) => <div key={label}><dt><Translated>{label}</Translated></dt><dd>{value}</dd></div>)}</dl>
+                            ["Three-day forecast coverage", Number.isInteger(selectedRoute.sampledCheckpoints) ? language==="ta" ? selectedRoute.sampledCheckpoints+" இடங்களில் "+selectedRoute.assessedCheckpoints : selectedRoute.assessedCheckpoints + " of " + selectedRoute.sampledCheckpoints + " checkpoints" : "Unknown"],
+                        ].map(([label,value]) => <div key={label}><dt><Translated>{label}</Translated></dt><dd>{t(value)}</dd></div>)}</dl>
                         <VoiceGuidance route={selectedRoute} onPosition={setNavPosition} />
                         <TripForecast route={selectedRoute} mode={mode} stops={stops}/>
                     </section>}
@@ -991,7 +991,7 @@ export default function SafeRoute() {
                         >
 
                             <div id="journey-map">
-                              <MapExtras mode={mode} stops={stops} route={selectedRoute} view={mapView} setView={setMapView} previewPath={previewPath}/>
+                              <MapExtras routes={routes} mode={mode} stops={stops} route={selectedRoute} view={mapView} setView={setMapView} previewPath={previewPath}/>
                               {pin && <p role="status">{approximate && gpsMessage} <Translated>Zoom in and tap the map to set your</Translated> {pin === "Pinned start" ? "start" : "destination"}. <button className="pin-start" onClick={() => { if (approximate) { setTracking(false); setArea(null); setGpsMessage(""); } setPickingStart(false); setPickingDestination(false); }}><Translated>Cancel</Translated></button></p>}
                             </div>
                             {mapView !== "Road map" ?
@@ -1256,7 +1256,7 @@ export default function SafeRoute() {
                             </> : <p><Translated>Road status unknown. No matching bulletin in available records.</Translated></p>}
                         </section>
                         <section className="flood-outlook" aria-label="Flood forecast">
-                            <h3><Translated>Three-day flood outlook</Translated> <span>{selectedRoute.floodRisk || "Unknown"}</span></h3>
+                            <h3><Translated>Three-day flood outlook</Translated> <span>{t(selectedRoute.floodRisk || "Unknown")}</span></h3>
                             <dl>{[["Highest daily rainfall", "maxRainfall", "mm"], ["Peak river discharge", "riverDischarge", "m³/s"]].map(([label,key,unit]) => {
                                 const readings = (selectedRoute.riskPoints || []).map(point => point[key]).filter(Number.isFinite);
                                 return <div key={key}><dt><Translated>{label}</Translated></dt><dd>{readings.length ? Math.max(...readings) + " " + unit : "Unavailable"}</dd></div>;
@@ -1315,16 +1315,16 @@ export default function SafeRoute() {
 
                     <div style={{overflowX:"auto"}}>
                         <table className="journey-comparison">
-                            <thead><tr>{["Route", "Travel time", "Listed containment zones", "District advisories", "Flood outlook"].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
+                            <thead><tr>{["Route", "Travel time", "Listed containment zones", "District advisories", "Flood outlook"].map(label => <th key={label} scope="col">{t(label)}</th>)}</tr></thead>
                             <tbody>{routes.map(route => {
                                 const districts = [...new Set((route.healthAlerts || []).filter(a => a.kind === "district").map(a => a.district))];
                                 return <tr key={route.routeNumber}>
                                     <th scope="row"><button type="button" aria-pressed={selectedRoute?.routeNumber === route.routeNumber}
                                         onClick={() => setSelectedRoute(route)}><Translated>Route</Translated> {route.routeNumber}</button></th>
                                     <td>{Math.round(route.durationMinutes)} <Translated>min ·</Translated> {route.distanceKm} <Translated>km</Translated></td>
-                                    <td>{compareHealth(route, routes)}</td>
-                                    <td>{districts.length ? districts.join(", ") : "None matched in checked records"}</td>
-                                    <td>{route.floodRisk || "Unknown"}</td>
+                                    <td>{compareHealth(route, routes, language)}</td>
+                                    <td>{districts.length ? districts.join(", ") : t("None matched in checked records")}</td>
+                                    <td>{t(route.floodRisk || "Unknown")}</td>
                                 </tr>;
                             })}</tbody>
                         </table>

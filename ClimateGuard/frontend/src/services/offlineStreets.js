@@ -4,8 +4,7 @@ import leafletCode from "leaflet/dist/leaflet.js?raw";
 import leafletCss from "leaflet/dist/leaflet.css?raw";
 import {streetQuery} from "./streetQuery.js";
 
-export async function streetMapFile(route,mode,stops=[]) {
-  const path = route.geometry.coordinates;
+async function fetchStreets(path) {
   const bounds = path.reduce(([s,w,n,e],[x,y])=>[Math.min(s,y),Math.min(w,x),Math.max(n,y),Math.max(e,x)],
     [90,180,-90,-180]);
   const [s,w,n,e]=bounds;
@@ -15,8 +14,8 @@ export async function streetMapFile(route,mode,stops=[]) {
     const endpoint = "https://overpass-api.de/api/interpreter";
     const body = new URLSearchParams({data:query});
     const response = body.toString().length > 7000
-      ? await fetch(endpoint,{method:"POST",body,signal:AbortSignal.timeout(60000)})
-      : await fetch(endpoint+"?"+body,{signal:AbortSignal.timeout(query.includes("around:")?60000:18000)});
+      ? await fetch(endpoint,{method:"POST",body,signal:AbortSignal.timeout(35000)})
+      : await fetch(endpoint+"?"+body,{signal:AbortSignal.timeout(query.includes("around:")?35000:18000)});
     if (!response.ok) throw Error();
     const data = await response.json();
     if (data.remark) throw Error();
@@ -33,10 +32,20 @@ export async function streetMapFile(route,mode,stops=[]) {
       .map(way=>[way.tags.name || way.tags["name:ta"] || "", way.nodes.map(id=>nodes.get(id)),way.nodes,way.tags]);
   }
   if (!streets.length) throw Error("Street coverage unavailable for this route.");
-  const payload=JSON.stringify({streets,mode,stops,path:path.map(([x,y])=>[y,x]),steps:route.steps || []}).replaceAll("<","\\u003c");
+  return streets;
+}
+
+export async function streetMapFile(route,mode,stops=[],routes=[],language="en",quick=false) {
+  const path=route.geometry.coordinates;
+  const streets=quick?[]:await fetchStreets(path).catch(()=>[]);
+  const journeys=[route,...routes.filter(r=>r.routeNumber!==route.routeNumber)].map(r=>({
+    path:r.geometry.coordinates.map(([x,y])=>[y,x]),steps:r.steps||[],number:r.routeNumber,
+    km:r.distanceKm,minutes:Math.round(r.durationMinutes)
+  }));
+  const payload=JSON.stringify({streets,mode,stops,journeys,language,...journeys[0]}).replaceAll("<","\\u003c");
   const html='<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ClimateGuard offline streets</title><style>'+leafletCss+
-    'body{margin:0;background:#172a40;color:white;font:16px system-ui}#map{height:66vh;background:#e6eef0}section{padding:1rem}</style><div id="map"></div><section><h1>Saved journey</h1><p>Nearby streets along the saved route only. For an alternative to the saved destination, select a new start on the map. All saved stops are included. Offline estimates use nearby mapped junctions and may miss turn restrictions, closures and live traffic. Verify signs. · Saved '+new Date().toISOString()+' · Tap a street for its name.</p><button id="pick">Choose new start</button> <button id="restore">Restore journey</button><p role="status" id="feedback"></p><ol id="steps"></ol></section><script>'+leafletCode.replace(/<\/script/gi,"<\\/script")+
+    'body{margin:0;background:#102437;color:white;font:16px system-ui}#map{height:55vh;background:#e6eef0}section{padding:1rem;max-width:800px;margin:auto}button,select,input{max-width:100%;padding:.7rem;margin:.25rem;border-radius:.5rem;font:inherit}button{background:#a9efdf;border:0;color:#102437}button:disabled{opacity:.5}li{margin:.5rem}</style><div id="map"></div><section><h2 id="heading"></h2><select id="choices"></select><p id="coverage"></p><label><span id="importLabel"></span><input id="import" type="file" accept=".osm,.xml"/></label><p id="warning"></p><time>'+new Date().toISOString()+'</time><br><button id="pick"></button> <button id="restore"></button><p role="status" id="feedback"></p><ol id="steps"></ol></section><script>'+leafletCode.replace(/<\/script/gi,"<\\/script")+
     '</script><script type="application/json" id="data">'+payload+'</script><script>'+
-    'const d=JSON.parse(document.getElementById("data").textContent);const map=L.map("map",{preferCanvas:true,maxZoom:20,minZoom:3});map.attributionControl.addAttribution("© OpenStreetMap contributors · openstreetmap.org/copyright");for(const [name,coords] of d.streets){const line=L.polyline(coords,{color:"#64748b",weight:3}).addTo(map);if(name){const label=document.createElement("span");label.textContent=name;line.bindTooltip(label,{sticky:true});line.bindPopup(label.cloneNode(true))}}const route=L.polyline(d.path,{color:"#2563eb",weight:5,interactive:false}).addTo(map);map.fitBounds(route.getBounds(),{padding:[18,18]});for(const pt of [d.path[0],d.path.at(-1)])L.circleMarker(pt,{radius:5}).addTo(map);for(const step of d.steps){const li=document.createElement("li");li.textContent=step.instruction||[step.type,step.modifier,step.road].filter(Boolean).join(" ");document.getElementById("steps").append(li)}'+solver.replace("export function","function")+controls+'</script></html>';
-  return new Blob([html],{type:"text/html;charset=utf-8"});
+    solver.replace("export function","function")+controls+'</script></html>';
+  return {file:new Blob([html],{type:"text/html;charset=utf-8"}),hasStreets:streets.length>0};
 }

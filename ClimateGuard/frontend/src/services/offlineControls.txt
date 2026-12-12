@@ -1,32 +1,107 @@
 
-const pick=document.getElementById("pick"), feedback=document.getElementById("feedback");
-const steps=document.getElementById("steps"), original=steps.cloneNode(true);
+const el=id=>document.getElementById(id);
+const d=JSON.parse(el("data").textContent);
+const tr=(en,ta)=>d.language==="ta"?ta:en;
+document.documentElement.lang=d.language;
+document.title=el("heading").textContent=tr("Saved journey","சேமித்த பயணம்");
+const map=L.map("map",{preferCanvas:true,maxZoom:20,minZoom:3});
+map.attributionControl.addAttribution("© OpenStreetMap contributors · openstreetmap.org/copyright");
+const streetsLayer=L.layerGroup().addTo(map);
+const route=L.polyline(d.path,{color:"#2563eb",weight:5,interactive:false}).addTo(map);
+const ends=L.layerGroup().addTo(map);
+const pick=el("pick"), feedback=el("feedback"), steps=el("steps"), choices=el("choices");
+el("restore").textContent=tr("Restore journey","பயணத்தை மீட்டமை");
+el("warning").textContent=tr("Check signs. Offline estimates omit live traffic, closures and some turn restrictions. Rerouting includes all saved stops.","சாலைச் சின்னங்களைச் சரிபாருங்கள். நேரடி போக்குவரத்து, சாலை மூடல்கள், சில திருப்பத் தடைகள் கணக்கில் இல்லை. மாற்று வழியில் எல்லா நிறுத்தங்களும் சேர்க்கப்படும்.");
+el("importLabel").textContent=tr("Load local OpenStreetMap XML (up to 20 MB)","உள்ளூர் OpenStreetMap XML கோப்பைத் திறக்கவும் (20 MB வரை)");
+choices.setAttribute("aria-label",tr("Saved routes","சேமித்த வழிகள்"));
+d.journeys.forEach((j,i)=>{
+  const o=document.createElement("option");
+  o.textContent=tr("Route ","வழி ")+(j.number??i+1)+" · "+j.km+" km · "+j.minutes+tr(" min"," நிமி");
+  choices.append(o);
+});
+function showStreets(){
+  streetsLayer.clearLayers();
+  for(const [name,coords] of d.streets){
+    const road=L.polyline(coords,{color:"#64748b",weight:3}).addTo(streetsLayer);
+    if(name){
+      const label=document.createElement("span");
+      label.textContent=name;
+      road.bindTooltip(label,{sticky:true});
+      road.on("click",()=>{if(!selecting) road.bindPopup(label.cloneNode(true)).openPopup()});
+    }
+  }
+  pick.disabled=!d.streets.length;
+  el("coverage").textContent=pick.disabled?tr("Routes and turns only. Load streets to reroute.","வழிகளும் திருப்பங்களும் மட்டும். மாற்று வழிக்கு சாலைத் தரவை ஏற்றவும்."):tr("Street coverage is limited to the loaded area.","ஏற்றிய பகுதிக்கு மட்டுமே சாலைத் தகவல் உள்ளது.");
+  route.bringToFront();
+}
+function restore(){
+  selectStart(false);
+  const selected=d.journeys[choices.selectedIndex];
+  d.path=selected.path;
+  route.setLatLngs(d.path);
+  ends.clearLayers();
+  for(const pt of [d.path[0],...d.stops,d.path.at(-1)]) L.circleMarker(pt,{radius:5,interactive:false}).addTo(ends);
+  clearAlternative();
+  map.fitBounds(route.getBounds(),{padding:[18,18]});
+}
+choices.onchange=restore;
+el("import").onchange=async event=>{
+  const file=event.target.files[0];
+  if(!file) return;
+  try{
+    if(file.size>20000000) throw Error();
+    const xml=await file.text();
+    if(/<!DOCTYPE|<!ENTITY/i.test(xml)) throw Error();
+    const doc=new DOMParser().parseFromString(xml,"application/xml");
+    if(doc.documentElement.nodeName!=="osm" || doc.querySelector("parsererror")) throw Error();
+    const nodes=new Map(), roads=[];
+    for(const n of doc.querySelectorAll("osm > node[id][lat][lon]")){
+      const lat=Number(n.getAttribute("lat")),lng=Number(n.getAttribute("lon"));
+      if(Math.abs(lat)<=90 && Math.abs(lng)<=180) nodes.set(n.getAttribute("id"),[lat,lng]);
+    }
+    for(const way of doc.querySelectorAll("osm > way")){
+      const tags=Object.fromEntries([...way.querySelectorAll("tag")].map(t=>[t.getAttribute("k"),t.getAttribute("v")]));
+      const ids=[...way.querySelectorAll("nd")].map(n=>n.getAttribute("ref"));
+      if(tags.highway && ids.length>=2 && ids.every(id=>nodes.has(id)))
+        roads.push([tags.name||tags["name:ta"]||"",ids.map(id=>nodes.get(id)),ids,tags]);
+    }
+    if(!roads.length) throw Error();
+    d.streets=roads;
+    restore();
+    showStreets();
+    feedback.textContent=tr("Street segments loaded · ","ஏற்றிய சாலைப் பகுதிகள் · ")+roads.length;
+  } catch { feedback.textContent=tr("Choose a valid OSM XML file with roads and nodes under 20 MB.","சாலைகளும் புள்ளிகளும் உள்ள 20 MB அளவுக்குள் உள்ள OSM XML கோப்பைத் தேர்ந்தெடுக்கவும்."); }
+  event.target.value="";
+};
 let selecting=false, alternative, startMarker;
 function clearAlternative(){
   if(alternative) alternative.remove();
   if(startMarker) startMarker.remove();
   route.setStyle({opacity:1});
-  steps.replaceChildren(...original.cloneNode(true).childNodes);
+  steps.replaceChildren();
+  for(const step of d.journeys[choices.selectedIndex].steps){
+    const li=document.createElement("li");
+    li.textContent=step.instruction||[step.type,step.modifier,step.road].filter(Boolean).join(" ");
+    steps.append(li);
+  }
 }
 function selectStart(enabled){
   selecting=enabled;
-  pick.textContent=enabled?"Cancel selection":"Choose new start";
+  pick.textContent=enabled?tr("Cancel selection","ரத்து செய்"):tr("Choose new start","புதிய தொடக்க இடத்தைத் தேர்ந்தெடு");
   map.getContainer().style.cursor=enabled?"crosshair":"";
-  feedback.textContent=enabled?"Tap a nearby street to reroute offline.":"";
+  feedback.textContent=enabled?tr("Tap a nearby street to reroute offline.","மாற்று வழிக்கு அருகிலுள்ள சாலையைத் தொடவும்."):"";
 }
 pick.onclick=()=>selectStart(!selecting);
-document.getElementById("restore").onclick=()=>{
-  selectStart(false);
-  clearAlternative();
-  map.fitBounds(route.getBounds(),{padding:[18,18]});
-};
+el("restore").onclick=restore;
+showStreets();
+restore();
 map.on("click",event=>{
   if(!selecting) return;
   selectStart(false);
   const {lat,lng}=event.latlng;
   const result=offlineRoute(d.streets,d.mode,[[lat,lng],...d.stops,d.path.at(-1)]);
   if(!result || result.line.length<2){
-    feedback.textContent="No connected alternative found in the downloaded area. Current route unchanged.";
+    feedback.textContent=tr("No connected alternative found in the downloaded area. Current route unchanged.","இணைக்கப்பட்ட மாற்று வழி கிடைக்கவில்லை. தற்போதைய வழி மாறவில்லை.");
     return;
   }
   clearAlternative();
@@ -37,8 +112,8 @@ map.on("click",event=>{
   steps.replaceChildren();
   for(const road of result.roads){
     const li=document.createElement("li");
-    li.textContent=(road.name || "Unnamed road")+" · "+Math.round(road.distance)+" m";
+    li.textContent=(road.name || tr("Unnamed road","பெயரில்லாத சாலை"))+" · "+Math.round(road.distance)+" m";
     steps.append(li);
   }
-  feedback.textContent="Offline estimate · "+d.mode+" · "+(result.length/1000).toFixed(2)+" km · Green line starts at the nearest mapped node.";
+  feedback.textContent=tr("Offline estimate","இணையமில்லா மதிப்பீடு")+" · "+d.mode+" · "+(result.length/1000).toFixed(2)+" km · "+tr("Green line starts at the nearest mapped node.","பச்சை வழி அருகிலுள்ள வரைபடப் புள்ளியில் தொடங்கும்.");
 });

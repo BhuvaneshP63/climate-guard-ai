@@ -212,18 +212,19 @@ export function GooglePanel({view, path, name, route, navPosition, navigating, p
   </section>}</>;
 }
 
-export default function MapExtras({mode,stops,route,previewPath,view,setView}) {
-  const {t}=useLanguage();
+export default function MapExtras({routes,mode,stops,route,previewPath,view,setView}) {
+  const {t,language}=useLanguage();
 
   const path=route?.geometry?.coordinates || previewPath;
   const [download,setDownload]=useState("");
-  async function streets() {
+  async function streets(quick=false) {
     setDownload("Downloading streets…");
     try {
       const {streetMapFile}=await import("../services/offlineStreets");
-      const url=URL.createObjectURL(await streetMapFile(route,mode,stops.map(s=>[s.place.latitude,s.place.longitude])));
-      const a=document.createElement("a"); a.href=url; a.download="climateguard-offline-streets.html"; a.click();
-      setTimeout(()=>URL.revokeObjectURL(url),2000); setDownload("Open the downloaded HTML file to use it offline.");
+      const {file,hasStreets}=await streetMapFile(route,mode,stops.map(s=>[s.place.latitude,s.place.longitude]),routes,language,quick);
+      const url=URL.createObjectURL(file);
+      const a=document.createElement("a"); a.href=url; a.download=hasStreets?"climateguard-offline-streets.html":"climateguard-journey.html"; a.click();
+      setTimeout(()=>URL.revokeObjectURL(url),2000); setDownload(hasStreets?"Open the downloaded HTML file to use it offline.":"Saved routes and turns only. Import a local OSM file for nearby streets and rerouting.");
     } catch (error) {setDownload(error.message || "Street download failed.");}
   }
   function save() {
@@ -234,7 +235,8 @@ export default function MapExtras({mode,stops,route,previewPath,view,setView}) {
   return <section aria-label="Additional map views"><div className="travel-modes">
     {["Road map","Google road map","Traffic","Public transit","Satellite","Street View","Place reviews"].map(v=><button type="button" disabled={v !== "Road map" && !key} title={v !== "Road map" && !key ? "Google Maps is unavailable on this installation" : undefined} aria-pressed={view===v} key={v} onClick={()=>setView(v)}>{t(v)}</button>)}
     <button type="button" disabled={!route} onClick={save}>{t("Download route outline")}</button>
-    <button type="button" disabled={!route || download==="Downloading streets…"} onClick={streets}>{t("Download offline streets and directions")}</button></div>
+    <button type="button" disabled={!route || download==="Downloading streets…"} onClick={()=>streets(false)}>{t("Download offline streets and directions")}</button></div>
+    <button type="button" disabled={!route} onClick={()=>streets(true)}>{t("Save routes and turns without streets")}</button>
     <p role="status"><Translated>{download}</Translated></p>
     </section>;
 }
