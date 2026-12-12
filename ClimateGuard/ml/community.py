@@ -130,3 +130,55 @@ def moderate(identifier,action):
         if not result.rowcount:
             abort(404)
     return "",204
+
+
+def district_summary(notices):
+    from districts import boundaries, canonical
+    from health_alerts import route_notices
+    from shapely import make_valid
+    from shapely.geometry import shape
+    from shapely.errors import GEOSException
+
+    regions = boundaries()
+    rows = {key: {} for key in regions}
+    for item in notices:
+        try:
+            if item["kind"] not in ("health", "district", "containment", "road", "flood"):
+                continue
+            geometry = item.get("geometry")
+            if geometry:
+                if geometry["type"] not in ("Polygon", "MultiPolygon"):
+                    continue
+                area = make_valid(shape(geometry))
+                if area.is_empty or area.area <= 0:
+                    continue
+                names = [key for key, region in regions.items() if region.intersects(area)]
+                point = area.representative_point()
+                line = [(point.x, point.y)]
+            else:
+                names = [canonical(item["district"])]
+                line = []
+            if not any(name in rows for name in names):
+                continue
+            valid = route_notices(line, [item["district"]], snapshot={"notices":[item]})
+            if not valid:
+                continue
+            notice = valid[0]
+            notice.pop("geometry",None)
+            for key in names:
+                if key in rows:
+                    rows[key][(notice["source"],notice["kind"],notice["title"])] = notice
+        except (ValueError, TypeError, AttributeError, KeyError, IndexError, GEOSException):
+            continue
+    return [{"name":key.title(),"notices":list(rows[key].values())} for key in sorted(rows)]
+
+
+@community.get("/districts")
+def districts_status():
+    from live_health import refresh
+    from health_alerts import read_snapshot
+    live, local = refresh(), read_snapshot()
+    return jsonify(status=live["status"], source=live["source"],
+                   checkedAt=live["checkedAt"], lastSuccessAt=live["lastSuccessAt"],
+                   snapshotAt=local.get("checkedAt"),
+                   districts=district_summary(live["notices"]+local["notices"]))

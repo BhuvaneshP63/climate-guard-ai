@@ -38,3 +38,12 @@ class CommunityTest(unittest.TestCase):
         self.assertEqual(self.client.delete(item).status_code,403)
         self.assertEqual(self.client.delete(item,headers={"X-Share-Owner":data["owner"]}).status_code,204)
         self.assertEqual(self.client.get(item).status_code,404)
+
+    def test_coverage(self):
+        from community import district_summary
+        item = dict(kind="district", district="Coimbatore", title="Test", source="https://tn.gov.in/",
+                    through="2099-01-01", **{"from":"2020-01-01"})
+        rows = district_summary([item,item,dict(item, through="2021-01-01", district="Chennai"),
+                                 dict(item, source="https://example.org", district="Salem")])
+        self.assertEqual(len(rows),38)
+        self.assertEqual([(r["name"], len(r["notices"])) for r in rows if r["notices"]],[("Coimbatore",1)])

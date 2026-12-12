@@ -878,7 +878,7 @@ export default function SafeRoute() {
                     stops:stops.map(s => ({name:s.name,place:s.place && {latitude:s.place.latitude,longitude:s.place.longitude}}))}}/>
 
                 {error && <div className="route-feedback" role="alert">
-                    <AlertTriangle size={18} aria-hidden="true" /><span>{error}</span>
+                    <AlertTriangle size={18} aria-hidden="true" /><span>{t(error)}</span>
                 </div>}
 
 
@@ -1006,7 +1006,7 @@ export default function SafeRoute() {
 
                             <div id="journey-map">
                               <MapExtras routes={routes} mode={mode} stops={stops} route={selectedRoute} view={mapView} setView={setMapView} previewPath={previewPath}/>
-                              {pin && <p role="status">{approximate && gpsMessage} <Translated>Zoom in and tap the map to set your</Translated> {pin === "Pinned start" ? "start" : "destination"}. <button className="pin-start" onClick={() => { if (approximate) { setTracking(false); setArea(null); setGpsMessage(""); } setPickingStart(false); setPickingDestination(false); }}><Translated>Cancel</Translated></button></p>}
+                              {pin && <p role="status">{approximate && t(gpsMessage)} <Translated>Zoom in and tap the map to set your</Translated> {pin === "Pinned start" ? t("Starting Location") : t("Destination")}. <button className="pin-start" onClick={() => { if (approximate) { setTracking(false); setArea(null); setGpsMessage(""); } setPickingStart(false); setPickingDestination(false); }}><Translated>Cancel</Translated></button></p>}
                             </div>
                             {mapView !== "Road map" ?
                               <GooglePanel view={mapView} path={selectedRoute?.geometry.coordinates || previewPath}

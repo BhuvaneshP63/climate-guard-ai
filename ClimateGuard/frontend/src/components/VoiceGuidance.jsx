@@ -21,7 +21,25 @@ function instruction(step) {
     if (step.type === "arrive") return "இலக்கை அடையவும்";
     if (step.type === "depart") return "பயணத்தைத் தொடங்கவும் " + (step.road || "");
     if (step.type?.includes("roundabout") || step.type === "rotary") return "ரவுண்டானாவில் " + (step.exit ? step.exit + " ஆம் வெளியேற்றத்தை எடுக்கவும்" : "தொடரவும்");
-    return (turns[step.modifier] || step.instruction || instruction(step)) + (turns[step.modifier] && step.road ? " · " + step.road : "");
+    if(turns[step.modifier]) return turns[step.modifier]+(step.road?" · "+step.road:"");
+    const original=instruction(step);
+    const phrases=[
+      [/^Turn sharp left/i,turns["sharp left"]],[/^Turn sharp right/i,turns["sharp right"]],
+      [/^Turn left/i,turns.left],[/^Turn right/i,turns.right],
+      [/^Bear left/i,turns["slight left"]],[/^Bear right/i,turns["slight right"]],
+      [/^Keep left/i,"இடப்பக்கம் செல்லவும்"],[/^Keep right/i,"வலப்பக்கம் செல்லவும்"],
+      [/^Make a U-turn/i,turns.uturn],[/^Continue straight/i,turns.straight],
+      [/^Continue/i,"தொடர்ந்து செல்லவும்"],[/^Exit the roundabout/i,"சுற்றுவட்டத்திலிருந்து வெளியேறவும்"],
+      [/^Enter the roundabout/i,"சுற்றுவட்டத்திற்குள் நுழையவும்"],[/^Merge/i,"சாலையில் இணையவும்"],
+      [/^Your destination is on the left/i,"உங்கள் இலக்கு இடதுபுறம் உள்ளது"],
+      [/^Your destination is on the right/i,"உங்கள் இலக்கு வலதுபுறம் உள்ளது"]
+    ];
+    for(const [pattern,label] of phrases){
+      if(!pattern.test(original)) continue;
+      const suffix=original.replace(pattern,"").replace(/^ (onto|on|to stay on) /i," · ");
+      return label+suffix;
+    }
+    return original;
   }
   function speak(text,language) {
     if (window.speechSynthesis && window.SpeechSynthesisUtterance)

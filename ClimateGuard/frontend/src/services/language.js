@@ -260,11 +260,16 @@ const labels={
   "Download route outline":"வழித்தடத்தைப் பதிவிறக்கு","Download offline streets and directions":"தெரு வரைபடத்தையும் வழிகாட்டுதலையும் பதிவிறக்கு",
   "Status unknown. Forecast unavailable. Try Refresh.":"நிலை தெரியவில்லை. முன்னறிவிப்பு கிடைக்கவில்லை. புதுப்பிக்கவும்.",
   "Loading forecast…":"முன்னறிவிப்பு பெறப்படுகிறது…","Road map":"சாலை வரைபடம்","Google road map":"கூகுள் சாலை வரைபடம்",
+  "Device location unavailable. Check device location settings, retry, or pin your start.": "இருப்பிடம் கிடைக்கவில்லை. சாதன அமைப்புகளைச் சரிபார்த்து மீண்டும் முயலவும் அல்லது தொடக்கப் புள்ளியைக் குறிக்கவும்.", "Approximate location. Waiting for a better reading. Enable precise location or pin your start.": "தோராயமான இருப்பிடம். துல்லியமான இருப்பிடத்தை இயக்கவும் அல்லது தொடக்கப் புள்ளியைக் குறிக்கவும்.", "Choose a suggested place for each stop or remove the unused stop.": "ஒவ்வொரு நிறுத்தத்திற்கும் பட்டியலில் இருந்து ஓர் இடத்தைத் தேர்வு செய்யவும் அல்லது தேவையற்ற நிறுத்தத்தை நீக்கவும்.", "Please enter a starting location.": "தொடங்கும் இடத்தை உள்ளிடவும்.", "Please enter a destination.": "செல்லும் இடத்தை உள்ளிடவும்.", "Starting location and destination must be different.": "தொடங்கும் இடமும் செல்லும் இடமும் வேறாக இருக்க வேண்டும்.", "No safe route was returned by the server.": "சேவையகத்தில் வழித்தடம் கிடைக்கவில்லை.", "The route service is unavailable. Keep your locations and try Show Route again.": "வழித்தடச் சேவை கிடைக்கவில்லை. இடங்களை மாற்றாமல் மீண்டும் முயலவும்.", "Unable to calculate safe route.": "வழித்தடத்தைக் கணக்கிட முடியவில்லை.", "Route calculated using current road and climate-risk information.": "தற்போதைய சாலை மற்றும் காலநிலைத் தகவல்களின் அடிப்படையில் வழித்தடம் கணக்கிடப்பட்டது.",
   Traffic:"போக்குவரத்து","Public transit":"பொதுப் போக்குவரத்து",Satellite:"செயற்கைக்கோள்","Street View":"தெருக் காட்சி","Place reviews":"இட மதிப்புரைகள்"
 };
 export function useLanguage(){
   const value=useSyncExternalStore(subscribe,()=>language);
-  return {language:value,t:text=>value==="ta"?(Object.hasOwn(labels,text)?labels[text]:text):text};
+  return {language:value,t:text=>{
+    if(value!=="ta"||typeof text!=="string")return text;
+    const key=text.replaceAll("’","'");
+    return Object.hasOwn(labels,key)?labels[key]:text;
+  }};
 }
 
 export function Translated({children}) {

@@ -111,6 +111,36 @@ export function TravelTools(){
   </details>;
 }
 
+function DistrictStatus(){
+  const t=useText();
+  const [data,update]=useState(null);
+  const [busy,setBusy]=useState(false);
+  async function load(){
+    setBusy(true);
+    try{update(await api("/districts"));}catch{update(false);}finally{setBusy(false);}
+  }
+  const unknown=t("Status unknown","நிலை தெரியவில்லை");
+  const labels={health:t("Health","சுகாதாரம்"),district:t("District advisory","மாவட்ட அறிவிப்பு"),
+    flood:t("Flood","வெள்ளம்"),road:t("Road advisory","சாலை அறிவிப்பு"),containment:t("Containment","கட்டுப்பாடு")};
+  return <details onToggle={e=>{if(e.currentTarget.open&&!busy)load();}}>
+    <summary>{t("Official notices by district","மாவட்ட வாரியான அரசு அறிவிப்புகள்")}</summary>
+    <p>{t("Coverage is incomplete. An area notice cannot confirm whether a specific road is open or closed.","தகவல்கள் முழுமையாக இல்லை. பகுதி அறிவிப்பு ஒரு குறிப்பிட்ட சாலை திறந்துள்ளதா என்பதை உறுதிப்படுத்தாது.")}</p>
+    <button disabled={busy} onClick={load}>{busy?t("Checking…","சரிபார்க்கிறது…"):t("Refresh","புதுப்பி")}</button>
+    {data===false&&<p role="status">{unknown}</p>}
+    {data&&!busy&&<>
+      <a href={data.source} target="_blank" rel="noreferrer">NDMA SACHET</a>
+      <p>{data.status==="checked"?t("Feed checked","சரிபார்த்த நேரம்"):unknown} · {new Date(data.checkedAt).toLocaleString()}</p>
+      {data.status!=="checked"&&data.lastSuccessAt&&<p>{t("Last successful check","கடைசி வெற்றிகரமான சரிபார்ப்பு")} · {new Date(data.lastSuccessAt).toLocaleString()}</p>}
+      {data.snapshotAt&&<p>{t("Local records updated","உள்ளூர் பதிவுகள் புதுப்பிக்கப்பட்ட நேரம்")} · {new Date(data.snapshotAt).toLocaleString()}</p>}
+      {data.districts.map(d=><article key={d.name}><strong>{d.name}</strong>
+        {!d.notices.length&&" · "+unknown}
+        {d.notices.map((n,i)=><p key={i}>{labels[n.kind]} · <a href={n.source} target="_blank" rel="noreferrer">{n.title}</a>
+          {n.issuedAt&&new Date(n.issuedAt).toLocaleString()} · {n.startsAt?new Date(n.startsAt).toLocaleString():n.from} – {n.expiresAt?new Date(n.expiresAt).toLocaleString():n.through}</p>)}
+      </article>)}
+    </>}
+  </details>;
+}
+
 export function Reports(){
   const t=useText();
   const [rows,setRows]=useState([]);
@@ -133,11 +163,12 @@ export function Reports(){
   }
   useEffect(()=>{
     let active=true;
-    api("/reports").then(data=>{if(active)setRows(data);}).catch(()=>{if(active)setMessage("Unavailable");});
+    api("/reports").then(data=>{if(active)setRows(data);}).catch(()=>{if(active)setMessage("Unavailable / கிடைக்கவில்லை");});
     return ()=>{active=false;};
   },[]);
   return <section className="cg-tools"><h1>{t("Community road reports","மக்களின் சாலை அறிக்கைகள்")}</h1>
     <p>{t("Unofficial reports expire after six hours. They never change official warnings or routing. Do not include personal information.","மக்கள் அறிக்கைகள் ஆறு மணி நேரத்தில் காலாவதியாகும். இவை அதிகாரப்பூர்வ அறிவிப்புகளையோ பயண வழிகளையோ மாற்றாது. தனிப்பட்ட தகவல்களைப் பதிவு செய்யாதீர்கள்.")}</p>
+    <DistrictStatus/>
     <form onSubmit={async e=>{
       e.preventDefault(); const form=e.currentTarget;
       try{await api("/reports","POST",Object.fromEntries(new FormData(form)));form.reset();setMessage(t("Submitted for review.","மதிப்பாய்வுக்கு அனுப்பப்பட்டது."));}
@@ -156,8 +187,8 @@ export function Reports(){
     <p role="status">{message}</p><button onClick={()=>refresh(review)}>{t("Refresh","புதுப்பி")}</button>
     {rows.filter(r=>r.expires>now/1000).map(row=><article key={row.id}><strong>{row.district} · {row.road}</strong>
       <p>{kinds[row.kind]} · {new Date(row.created*1000).toLocaleString()} · {t("Expires","முடிவு")} {new Date(row.expires*1000).toLocaleTimeString()}</p>
-      {review&&<>{row.status} {["publish","remove"].map(action=><button key={action} disabled={action==="publish"&&row.status==="published"}
-        onClick={async()=>{try{await api("/reports/"+row.id+"/"+action,"POST",{},headers);await refresh(true);}catch(e){failure(e);}}}>{action}</button>)}</>}
+      {review&&<>{row.status==="published"?t("Published","வெளியிடப்பட்டது"):t("Pending","நிலுவையில்")} {["publish","remove"].map(action=><button key={action} disabled={action==="publish"&&row.status==="published"}
+        onClick={async()=>{try{await api("/reports/"+row.id+"/"+action,"POST",{},headers);await refresh(true);}catch(e){failure(e);}}}>{action==="publish"?t("Publish","வெளியிடு"):t("Remove","நீக்கு")}</button>)}</>}
     </article>)}
   </section>;
 }
