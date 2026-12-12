@@ -5,7 +5,7 @@ class MotorcycleTests(unittest.TestCase):
  def test_single_route_recovery(self):
   q=dict(costing="motorcycle",alternates=2,locations=[{"lat":11,"lon":77},{"lat":12,"lon":78}])
   with patch.dict("os.environ",CLIMATEGUARD_MOTORCYCLE_BACKUP_URL="https://backup.example/route"), patch("app.fetch",side_effect=[AssessmentError("timeout"),{"routes":[{}]}]) as f:
-   self.assertEqual(motorcycle_directions("primary",q),{"routes":[{}]})
+   self.assertEqual(motorcycle_directions("primary",q),{"routes":[{}],"bikeProvider":"backup"})
    endpoint,params,_=f.call_args.args
    self.assertEqual(endpoint,"https://backup.example/route")
    self.assertEqual(json.loads(params["json"]),{**q,"alternates":0})
@@ -20,7 +20,9 @@ class MotorcycleTests(unittest.TestCase):
   with patch.dict("os.environ", {"CLIMATEGUARD_STADIA_API_KEY":"test", "CLIMATEGUARD_MOTORCYCLE_BACKUP_URL":""}), patch("app.fetch", side_effect=AssessmentError("timeout")), patch("app.requests.post") as post:
    post.return_value.status_code = 200
    post.return_value.json.return_value = {"trip":{"legs":[{"shape":"??AC","maneuvers":[{"instruction":"Turn left","begin_shape_index":1}]}],"summary":{"length":2.3,"time":600}}}
-   route = motorcycle_directions("primary", query)["routes"][0]
+   result = motorcycle_directions("primary", query)
+   self.assertEqual(result["bikeProvider"], "Stadia backup")
+   route = result["routes"][0]
    self.assertEqual(route["distance"], 2300)
    self.assertEqual(route["legs"][0]["steps"][0]["maneuver"]["location"], [0.000002,0.000001])
    post.assert_called_once_with("https://api.stadiamaps.com/route/v1", json={**query, "units":"kilometers"}, headers={"Authorization":"Stadia-Auth test"}, timeout=15)

@@ -308,16 +308,25 @@ def safe_route():
 
 def motorcycle_directions(endpoint, query):
     try:
-        return fetch(endpoint, {"json": json.dumps(query)}, 10, headers={"X-Client-Id": "ClimateGuard"})
+        result = fetch(endpoint, {"json": json.dumps(query)}, 10, headers={"X-Client-Id": "ClimateGuard"})
+        if not result.get("routes"):
+            raise AssessmentError("No primary route", 503)
+        return {**result, "bikeProvider":"primary"}
     except AssessmentError:
         # A single itinerary is cheaper to compute. Preserve all stops and the motorcycle profile.
         params = {"json": json.dumps({**query, "alternates": 0})}
         backup = os.getenv("CLIMATEGUARD_MOTORCYCLE_BACKUP_URL")
         stadia_key = os.getenv("CLIMATEGUARD_STADIA_API_KEY", "").strip()
         if stadia_key and not backup:
-            return stadia_motorcycle_directions({**query, "alternates": 0}, stadia_key)
+            try:
+                result = stadia_motorcycle_directions({**query, "alternates": 0}, stadia_key)
+            except AssessmentError:
+                record_status("https://api.stadiamaps.com", False)
+                raise
+            record_status("https://api.stadiamaps.com", True)
+            return {**result, "bikeProvider":"Stadia backup"}
         try:
-            return fetch(backup or endpoint, params, 20)
+            return {**fetch(backup or endpoint, params, 20), "bikeProvider":"backup" if backup else "primary retry"}
         except AssessmentError as error:
             detail = ("The configured backup also failed." if backup else
                       "The running server has no Stadia backup key. Set CLIMATEGUARD_STADIA_API_KEY and restart ClimateGuard.")
@@ -438,7 +447,7 @@ def score_routes(start, destination, mode, data):
     best = min(eligible, key=lambda r: (sum(a["kind"] == "containment" for a in r["healthAlerts"]), r["riskScore"] if r["riskScore"] is not None else float("inf"), r["durationMinutes"]), default=None)
     message = (f"Route {best['routeNumber']} is suggested by known zone crossings and available climate scores."
                if best else "Insufficient forecast coverage to recommend a route.")
-    return jsonify(liveHealth={k:live[k] for k in ("status","checkedAt","lastSuccessAt","source")}, healthCheckedAt=snapshot.get("checkedAt"), mode=mode, start=start, destination=destination, routeCount=len(results),
+    return jsonify(bikeProvider=data.get("bikeProvider"), liveHealth={k:live[k] for k in ("status","checkedAt","lastSuccessAt","source")}, healthCheckedAt=snapshot.get("checkedAt"), mode=mode, start=start, destination=destination, routeCount=len(results),
                    recommendation=message, safestRoute=best, allRoutes=results)
 
 

@@ -128,6 +128,8 @@ function DistrictStatus(){
     <button disabled={busy} onClick={load}>{busy?t("Checking…","சரிபார்க்கிறது…"):t("Refresh","புதுப்பி")}</button>
     {data===false&&<p role="status">{unknown}</p>}
     {data&&!busy&&<>
+      <a href="https://www.idsp.mohfw.gov.in/index4.php?lang=1&level=0&lid=3689&linkid=406" target="_blank" rel="noreferrer">{t("IDSP weekly outbreak reports (historical)","வாராந்திர நோய்ப் பரவல் பதிவுகள்")}</a>
+      <a href="https://mausam.imd.gov.in/chennai/" target="_blank" rel="noreferrer">{t("IMD Chennai weather warnings","சென்னை வானிலை எச்சரிக்கைகள்")}</a>
       <a href={data.source} target="_blank" rel="noreferrer">NDMA SACHET</a>
       <p>{data.status==="checked"?t("Feed checked","சரிபார்த்த நேரம்"):unknown} · {new Date(data.checkedAt).toLocaleString()}</p>
       {data.status!=="checked"&&data.lastSuccessAt&&<p>{t("Last successful check","கடைசி வெற்றிகரமான சரிபார்ப்பு")} · {new Date(data.lastSuccessAt).toLocaleString()}</p>}
