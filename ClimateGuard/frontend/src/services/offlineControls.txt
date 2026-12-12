@@ -7,7 +7,7 @@ document.title=el("heading").textContent=tr("Saved journey","சேமித்�
 const map=L.map("map",{preferCanvas:true,maxZoom:20,minZoom:3});
 map.attributionControl.addAttribution("© OpenStreetMap contributors · openstreetmap.org/copyright");
 const streetsLayer=L.layerGroup().addTo(map);
-const route=L.polyline(d.path,{color:"#2563eb",weight:5,interactive:false}).addTo(map);
+const route=L.polyline(d.journeys[0].path,{color:"#2563eb",weight:5,interactive:false}).addTo(map);
 const ends=L.layerGroup().addTo(map);
 const pick=el("pick"), feedback=el("feedback"), steps=el("steps"), choices=el("choices");
 el("restore").textContent=tr("Restore journey","பயணத்தை மீட்டமை");
@@ -63,9 +63,13 @@ el("import").onchange=async event=>{
       const tags=Object.fromEntries([...way.querySelectorAll("tag")].map(t=>[t.getAttribute("k"),t.getAttribute("v")]));
       const ids=[...way.querySelectorAll("nd")].map(n=>n.getAttribute("ref"));
       if(tags.highway && ids.length>=2 && ids.every(id=>nodes.has(id)))
-        roads.push([tags.name||tags["name:ta"]||"",ids.map(id=>nodes.get(id)),ids,tags]);
+        roads.push([tags.name||tags["name:ta"]||"",ids.map(id=>nodes.get(id)),ids,tags,way.getAttribute("id")]);
     }
     if(!roads.length) throw Error();
+    d.restrictions=[...doc.querySelectorAll("osm > relation")].map(rel=>({
+      tags:Object.fromEntries([...rel.querySelectorAll("tag")].map(t=>[t.getAttribute("k"),t.getAttribute("v")])),
+      members:[...rel.querySelectorAll("member")].map(m=>({type:m.getAttribute("type"),ref:m.getAttribute("ref"),role:m.getAttribute("role")}))
+    })).filter(r=>r.tags.type==="restriction");
     d.streets=roads;
     restore();
     showStreets();
@@ -99,7 +103,7 @@ map.on("click",event=>{
   if(!selecting) return;
   selectStart(false);
   const {lat,lng}=event.latlng;
-  const result=offlineRoute(d.streets,d.mode,[[lat,lng],...d.stops,d.path.at(-1)]);
+  const result=offlineRoute(d.streets,d.mode,[[lat,lng],...d.stops,d.path.at(-1)],d.restrictions);
   if(!result || result.line.length<2){
     feedback.textContent=tr("No connected alternative found in the downloaded area. Current route unchanged.","இணைக்கப்பட்ட மாற்று வழி கிடைக்கவில்லை. தற்போதைய வழி மாறவில்லை.");
     return;

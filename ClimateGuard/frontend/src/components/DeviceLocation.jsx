@@ -1,8 +1,10 @@
+import {useLanguage} from "../services/language";
 import { watchFreshLocation, maxStartAccuracy, coarseLocationMessage } from "../services/deviceAccuracy";
 import { useEffect, useRef, useState } from 'react'
 import { LocateFixed } from 'lucide-react'
 
 export default function DeviceLocation({ onSelect }) {
+  const {t}=useLanguage();
   const [status, setStatus] = useState('')
   const [busy, setBusy] = useState(false)
   const cancel = useRef(null)
@@ -46,6 +48,6 @@ export default function DeviceLocation({ onSelect }) {
     })
   }
   return <div className="device-location"><button type="button" aria-disabled={busy} onClick={() => { if (!busy) locate() }}>
-    <LocateFixed size={16} />{busy ? 'Locating…' : 'Use my current location'}
-  </button><small role="status">{status}</small></div>
+    <LocateFixed size={16} />{t(busy ? 'Locating…' : 'Use my current location')}
+  </button><small role="status">{t(status)}</small></div>
 }

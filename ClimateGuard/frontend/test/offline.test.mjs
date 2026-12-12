@@ -23,3 +23,19 @@ test("bicycle rules and shortest valid branch",()=>{
   assert.deepEqual(offlineRoute([detour,path],"bicycle",[a,c]).line,[a,c]);
   assert.deepEqual(offlineRoute([detour,path],"car",[a,c]).line,[a,d,c]);
 });
+
+import {deviationTracker} from "../src/services/deviation.js";
+test("via node restrictions and conditional access",()=>{
+  const roads=[[...main,10],[...side,11]];
+  const restriction={members:[{role:"from",ref:10},{role:"via",type:"node",ref:2},{role:"to",ref:11}],tags:{restriction:"no_left_turn"}};
+  assert.equal(offlineRoute(roads,"car",[a,d],[restriction]),null);
+  assert.deepEqual(offlineRoute(roads,"pedestrian",[a,d],[restriction]).line,[a,b,d]);
+  assert.equal(offlineRoute([street("Closed",[a,b],[1,2],{"access:conditional":"no @ (Mo)"})],"car",[a,b]),null);
+});
+test("ignore weak and duplicate fixes, reroute after sustained deviation, enforce cooldown",()=>{
+  const track=deviationTracker();
+  for(const t of [0,3000,6000]) assert.equal(track(t,50000,500),false);
+  for(const t of [9000,9000,12000]) assert.equal(track(t,10,90),false);
+  assert.equal(track(15000,10,90),true);
+  for(const t of [18000,21000,24000]) assert.equal(track(t,10,90),false);
+});

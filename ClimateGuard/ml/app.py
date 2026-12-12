@@ -14,8 +14,10 @@ from dashboard import dashboard, geocode_location
 from live_health import refresh as refresh_live_health
 from health_alerts import route_notices, read_snapshot
 from places import place_directory
+from community import community
 
 app = Flask(__name__)
+app.register_blueprint(community)
 app.register_blueprint(dashboard)
 app.register_blueprint(place_directory)
 WEATHER = "https://api.open-meteo.com/v1/forecast"

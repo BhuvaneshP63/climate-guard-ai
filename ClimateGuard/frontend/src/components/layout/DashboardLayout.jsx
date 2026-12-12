@@ -1,3 +1,4 @@
+import {Translated} from "../../services/language";
 import { useLocationContext } from "../../context/LocationContext"
 import Sidebar from './Sidebar'
 import TopNavbar from './TopNavbar'
@@ -21,8 +22,8 @@ function DashboardLayout() {
         <main className="main-content">
           {showPlaceSearch && <LocationMap />}
           {!location && ["/weather","/risk"].includes(pathname) ?
-            <section className="dashboard-card"><h1>{pathname === "/weather" ? "Weather" : "Risk Prediction"}</h1>
-              <p>Select a location to load the forecast.</p><LocationMap /></section> : <Outlet />}
+            <section className="dashboard-card"><h1><Translated>{pathname === "/weather" ? "Weather" : "Risk Prediction"}</Translated></h1>
+              <p><Translated>Select a location to load the forecast.</Translated></p><LocationMap /></section> : <Outlet />}
         </main>
       </div>
     </div>

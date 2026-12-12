@@ -32,7 +32,13 @@ function instruction(step) {
       }
   }
 
-export default function VoiceGuidance({route, onPosition}) {
+import {deviationTracker} from "../services/deviation";
+export default function VoiceGuidance({route, onPosition, onDeviation, onStart, stops}) {
+  const reroute=useRef(onDeviation);
+  const visited=useRef(0);
+  useEffect(()=>{visited.current=0;},[stops]);
+  const [automatic,setAutomatic]=useState(true);
+  useEffect(()=>{reroute.current=automatic?onDeviation:null;},[automatic,onDeviation]);
   const [active, setActive] = useState(false);
   const [message, setMessage] = useState("");
   const [language, setLanguage] = useState(() => {
@@ -48,8 +54,10 @@ export default function VoiceGuidance({route, onPosition}) {
     const deadline = setTimeout(() => {
       if (open) setMessage((tamil ? "இருப்பிடம் கிடைக்கவில்லை. அனுமதியைச் சரிபார்க்கவும் அல்லது வரைபடத்தில் தொடக்க இடத்தைக் குறிக்கவும்." : "No device reading yet. Check location permission or pin your starting point in the planner."));
     }, 8000);
-    const watch = navigator.geolocation.watchPosition(({coords}) => {
+    const deviated=deviationTracker();
+    const watch = navigator.geolocation.watchPosition(({coords,timestamp}) => {
       if (!open) return;
+      if (!Number.isFinite(coords.accuracy) || Date.now()-timestamp>20000) return;
       clearTimeout(deadline);
       if (coords.accuracy > 75) {
         onPosition(null);
@@ -57,6 +65,10 @@ export default function VoiceGuidance({route, onPosition}) {
         return;
       }
       const progress = routeProgress(path, coords);
+      const stop=stops?.[visited.current]?.place;
+      if(stop && coords.accuracy<=35 && 111320*Math.hypot(coords.latitude-stop.latitude,
+          (coords.longitude-stop.longitude)*Math.cos(coords.latitude*Math.PI/180))<45) visited.current++;
+      if(deviated(timestamp,coords.accuracy,progress.offset)) reroute.current?.(coords,visited.current);
       const onRoute = progress.offset <= Math.max(55, coords.accuracy);
       const minutes = route.distanceKm > 0 && route.durationMinutes > 0
         ? Math.ceil(route.durationMinutes * Math.min(1, progress.remaining / (route.distanceKm * 1000))) : null;
@@ -109,7 +121,7 @@ export default function VoiceGuidance({route, onPosition}) {
       setActive(false);
     }, {enableHighAccuracy:true, maximumAge:0, timeout:20000});
     return () => { open = false; clearTimeout(deadline); navigator.geolocation.clearWatch(watch); onPosition(null); };
-  }, [active, steps, path, onPosition, language, tamil, route.distanceKm, route.durationMinutes]);
+  }, [active, steps, path, onPosition, language, tamil, route.distanceKm, route.durationMinutes,stops]);
   useEffect(() => () => window.speechSynthesis?.cancel(), [route]);
   return <div className="voice-guidance"><label><Translated>Navigation language</Translated> <select value={language} disabled={active} onChange={e => {
       setLanguage(e.target.value);
@@ -123,9 +135,15 @@ export default function VoiceGuidance({route, onPosition}) {
       previous.current = null;
       if (active) setMessage("");
       else speak(tamil ? "வழிகாட்டுதல் தொடங்கியது" : "Navigation started",language);
-      if (!active) setMessage((tamil ? "உங்கள் இருப்பிடம் பெறப்படுகிறது." : "Requesting your current position."));
+      if (!active) {
+        visited.current=0;
+        onStart?.();
+        setMessage(tamil ? "உங்கள் இருப்பிடம் பெறப்படுகிறது." : "Requesting your current position.");
+      }
       setActive(!active);
     }}>{active ? (tamil ? "வழிகாட்டலை நிறுத்து" : "Stop navigation") : (tamil ? "வழிகாட்டலைத் தொடங்கு" : "Start navigation")}</button>
+    <label><input type="checkbox" checked={automatic} onChange={e=>setAutomatic(e.target.checked)}/>
+      {tamil?"வழி தவறினால் தானாக மாற்று வழி தேடு":"Automatically reroute when off course"}</label>
     <small role="status">{message || (steps?.length ? (tamil ? "திருப்பங்களுக்கான வழிகாட்டல்" : "Turn-by-turn guidance") : (tamil ? "குறிக்கப்பட்ட சாலையில் செல்லுங்கள்" : "GPS route progress · Follow the highlighted road"))}</small>
     {steps?.length > 0 && <details><summary><Translated>Step-by-step directions (</Translated>{steps.length})</summary>
       <ol>{steps.map((step,index) => <li key={index}>{direction(step,tamil)}</li>)}</ol></details>}</div>;

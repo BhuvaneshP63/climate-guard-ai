@@ -53,9 +53,10 @@ async function drivingTime(route, stops, departureTime) {
   const {routes}=await Route.computeRoutes({origin:position(path[0]),destination:position(path.at(-1)),
     intermediates:stops.map(({place})=>({location:{lat:place.latitude,lng:place.longitude}})),
     travelMode:"DRIVING",routingPreference:"TRAFFIC_AWARE",...(departureTime?{departureTime:new Date(departureTime)}:{}),
-    fields:["durationMillis","distanceMeters"]});
+    computeAlternativeRoutes:stops.length===0,
+    fields:["durationMillis","distanceMeters","staticDurationMillis"]});
   if (!Number.isFinite(routes?.[0]?.durationMillis)) throw Error();
-  return Math.ceil(routes[0].durationMillis/60000)+" min · "+(routes[0].distanceMeters/1000).toFixed(1)+" km";
+  return routes.filter(r=>Number.isFinite(r.durationMillis)).sort((a,b)=>a.durationMillis-b.durationMillis);
 }
 export default function TripForecast({route,mode,stops}) {
   const {language} = useLanguage();
@@ -80,12 +81,23 @@ export default function TripForecast({route,mode,stops}) {
     setResult({date,route,weather:weather.value,now:now?.value,later:later?.value,denied:[now,later].some(r=>String(r?.reason).includes("PERMISSION_DENIED"))});
     setBusy(false);
   }
+  function timings(options) {
+    if(!options?.length) return local("Unavailable");
+    return options.map((r,i)=>{
+      const delay=Number.isFinite(r.staticDurationMillis)?Math.round((r.durationMillis-r.staticDurationMillis)/60000):null;
+      return <span key={i} style={{display:"block"}}>
+        {i===0&&options.length>1&&<strong>{language==="ta"?"விரைவான வழி · ":"Fastest with traffic · "}</strong>}
+        {r.description||("Google "+(i+1))} · {Math.ceil(r.durationMillis/60000)} min · {(r.distanceMeters/1000).toFixed(1)} km
+        {delay!==null && <> · {delay>0?"+":""}{delay} {language==="ta"?"நிமிடம் வழக்கமான நேரத்துடன் ஒப்பிடுகையில்":"min vs usual"}</>}
+      </span>;
+    });
+  }
   return <details><summary>{local("Departure time and checkpoint outlook")}</summary>
     <label>{local("Departure (local time, optional)")} <input type="datetime-local" value={date} onChange={e=>{setDate(e.target.value);setPast(false);}}/></label>
     <button type="button" disabled={busy} onClick={check}>{busy?local("Checking…"):local("Check journey")}</button>
     {past && <p role="alert">{local("Choose a future departure time.")}</p>}
     {!past && result?.route===route && date===result.date && <section aria-live="polite">
-      {mode==="car" && <><h3>{local("Google driving estimate with traffic")}</h3><p>{local("Google may select a different road route.")}</p>{result.denied && <p>{local("Google denied Routes API access for this website. Traffic time is unavailable.")}</p>}<p>{local("Leave now")} · {result.now||local("Unavailable")}</p>{date && <p>{local("Leave later")} · {result.later||local("Unavailable")}</p>}</>}
+      {mode==="car" && <><h3>{local("Google driving estimate with traffic")}</h3><p>{local("Google may select a different road route.")}</p>{result.denied && <p>{local("Google denied Routes API access for this website. Traffic time is unavailable.")}</p>}<p>{local("Leave now")} · {timings(result.now)}</p>{date && <p>{local("Leave later")} · {timings(result.later)}</p>}</>}
       <h3>{local("Open-Meteo hourly outlook")}</h3><p>{local("Arrival times use average speed along the selected route.")}</p>
       {result.weather ? <ol>{result.weather.map(({time,temp,rain},i)=><li key={i}>{new Date(time).toLocaleString()} · {Number.isFinite(temp) && Number.isFinite(rain) ?
         temp+local(" °C feels like · ")+rain+local(" mm hourly rain · Heat ")+[local("LOW"),local("MODERATE"),local("HIGH"),local("CRITICAL")][[30,35,40].filter(n=>temp>=n).length] : local("Status unknown")}</li>)}</ol> : <p>{local("Forecast unavailable.")}</p>}

@@ -12,6 +12,22 @@ export function setLanguage(value){
 }
 document.documentElement.lang=language;
 const labels={
+  "Light mode":"வெளிர் தோற்றம்",
+  "Appearance":"தோற்றம்",
+  "Community road reports":"மக்களின் சாலை அறிக்கைகள்",
+  "Looking for a new route…":"புதிய வழி தேடப்படுகிறது…",
+  "Route updated from your current position.":"உங்கள் தற்போதைய இடத்திலிருந்து வழி புதுப்பிக்கப்பட்டது.",
+  "Select a location to load the forecast.":"முன்னறிவிப்பைப் பார்க்க இடத்தைத் தேர்ந்தெடுக்கவும்.",
+  "Choose a location":"இடத்தைத் தேர்ந்தெடு",
+  "Locating…":"இருப்பிடம் தேடப்படுகிறது…",
+  "Refining device location…":"இருப்பிடம் துல்லியமாகக் கண்டறியப்படுகிறது…",
+  "Allow location access in browser settings.":"உலாவி அமைப்பில் இருப்பிட அனுமதியை வழங்கவும்.",
+  "No location fix. Retry or select a place.":"இருப்பிடம் கிடைக்கவில்லை. மீண்டும் முயலவும் அல்லது இடத்தைத் தேர்ந்தெடுக்கவும்.",
+  "Location unavailable. Search for a village instead.":"இருப்பிடம் கிடைக்கவில்லை. ஊரின் பெயரைத் தேடுங்கள்.",
+  "Allow Location in this site's browser permissions, then retry or pin your start.":"இருப்பிட அனுமதி அளித்து மீண்டும் முயலவும் அல்லது தொடக்க இடத்தைக் குறிக்கவும்.",
+  "Device estimate updated.":"சாதனத்தின் இருப்பிடம் புதுப்பிக்கப்பட்டது.",
+  "Location request timed out. Trying another device reading.":"இருப்பிடத்திற்கான நேரம் முடிந்தது. மீண்டும் முயல்கிறோம்.",
+  "Your device reports location unavailable. Check device Location Services and browser permission.":"இருப்பிடம் கிடைக்கவில்லை. சாதனத்திலும் உலாவியிலும் அனுமதியைச் சரிபாருங்கள்.",
   "Save routes and turns without streets": "சாலைத் தரவின்றி வழிகளையும் திருப்பங்களையும் சேமி",
   "Saved routes and turns only. Import a local OSM file for nearby streets and rerouting.": "வழிகளும் திருப்பங்களும் மட்டும் சேமிக்கப்பட்டன. அருகிலுள்ள சாலைகள் மற்றும் மாற்று வழிக்கு உள்ளூர் OSM கோப்பை ஏற்றவும்.",
   "Prefer fewer highways": "நெடுஞ்சாலைகளைக் குறைக்கவும்",

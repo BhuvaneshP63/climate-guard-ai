@@ -35,6 +35,9 @@ function check(){
   if(!running) running=scan().finally(()=>{running=null;});
   return running;
 }
+self.addEventListener("sync",event=>{
+  if(event.tag===tag) event.waitUntil(check());
+});
 self.addEventListener("periodicsync",event=>{
   if(event.tag===tag) event.waitUntil(check());
 });

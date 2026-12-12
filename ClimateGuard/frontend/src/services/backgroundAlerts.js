@@ -20,8 +20,9 @@ export function syncSubscriptions(rows) {
     const reg=await registration();
     await cache.put("/watched",Response.json({routes,version:crypto.randomUUID(),tamil:document.documentElement.lang==="ta"}));
     reg.active.postMessage(tag);
+    if(!navigator.onLine) await reg.sync?.register(tag).catch(()=>{});
     try {
-      await reg.periodicSync.register(tag,{minInterval:12*60*60*1000});
+      await reg.periodicSync.register(tag,{minInterval:2*60*60*1000});
       return "periodic";
     } catch { return "open"; }
   });
@@ -37,5 +38,12 @@ export function monitorAlerts(){
   };
   refresh().catch(()=>{});
   const timer=setInterval(()=>refresh().catch(()=>{}),300000);
-  return ()=>clearInterval(timer);
+  const resume=()=>refresh().catch(()=>{});
+  window.addEventListener("online",resume);
+  window.addEventListener("pageshow",resume);
+  return ()=>{
+    clearInterval(timer);
+    window.removeEventListener("online",resume);
+    window.removeEventListener("pageshow",resume);
+  };
 }

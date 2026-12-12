@@ -31,7 +31,7 @@ def asset(filename):
 
 
 @app.get("/")
-@app.get("/<any(dashboard,map,route,risk,weather,history,settings,help):page>")
+@app.get("/<any(dashboard,map,route,risk,weather,history,settings,help,share,reports):page>")
 def frontend(page="dashboard"):
     return send_from_directory(DIST, "index.html", max_age=0)
 

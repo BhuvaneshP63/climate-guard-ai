@@ -15,6 +15,7 @@ import History from "./pages/History";
 import Settings from "./pages/Settings";
 import Help from "./pages/Help";
 import SafeRoute from "./pages/SafeRoute";
+import {SharedLocation,Reports} from "./components/TravelTools";
 
 import { LocationProvider } from "./context/LocationProvider";
 
@@ -27,7 +28,9 @@ function App() {
 
                 <Routes>
 
+                    <Route path="/share" element={<SharedLocation/>}/>
                     <Route element={<DashboardLayout />}>
+                        <Route path="/reports" element={<Reports/>}/>
 
                         <Route
                             path="/"

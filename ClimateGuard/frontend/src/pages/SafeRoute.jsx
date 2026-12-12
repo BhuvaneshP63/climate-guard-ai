@@ -9,6 +9,7 @@ import { readPreferences } from "../services/preferences";
 import MapExtras, { GooglePanel } from "../components/MapExtras";
 import LocationMap from "../components/LocationMap";
 import VoiceGuidance from "../components/VoiceGuidance";
+import {TravelTools} from "../components/TravelTools";
 import { compareHealth } from "./routeComparison";
 import { useRef } from 'react';
 import TerrainScene from '../components/TerrainScene'
@@ -339,7 +340,7 @@ export default function SafeRoute() {
             }
         };
     });
-    async function handleCalculateRoute(event, origin = startPlace, travelMode = mode) {
+    async function handleCalculateRoute(event, origin = startPlace, travelMode = mode, visited = null) {
 
         event?.preventDefault();
         if (stops.some(stop => !stop.place)) {
@@ -421,7 +422,7 @@ export default function SafeRoute() {
             const data =
                 await getSafeRoute(
                     cleanStart,
-                    cleanDestination, origin, destinationPlace, travelMode, stops.map(stop => stop.place), bikePreferences
+                    cleanDestination, origin, destinationPlace, travelMode, stops.slice(visited??0).map(stop => stop.place), bikePreferences
                 );
 
 
@@ -442,6 +443,11 @@ export default function SafeRoute() {
 
 
             if (id !== requestId.current) return;
+            if(visited!==null){
+                setStartPlace(origin);setStart(origin.name);
+                if(visited) setStops(stops.slice(visited));
+                setGpsMessage(t("Route updated from your current position."));
+            }
             if (event) recordJourney(cleanStart, cleanDestination, travelMode);
             setRouteData(data);
 
@@ -466,7 +472,7 @@ export default function SafeRoute() {
 
 
         } finally {
-            if (id === requestId.current) setLoading(false);
+            if (id === requestId.current) { setLoading(false); if(visited!==null) setGpsMessage(""); }
         }
     }
 
@@ -866,6 +872,7 @@ export default function SafeRoute() {
                         }}>{t("Reverse journey")}</button>
                     </div>
                 </form>
+                  <TravelTools/>
                   <JourneyLibrary route={selectedRoute} journey={{mode, start: {name:start, place:startPlace && {latitude:startPlace.latitude,longitude:startPlace.longitude}},
                     destination:{name:destination,place:destinationPlace && {latitude:destinationPlace.latitude,longitude:destinationPlace.longitude}},
                     stops:stops.map(s => ({name:s.name,place:s.place && {latitude:s.place.latitude,longitude:s.place.longitude}}))}}/>
@@ -900,7 +907,14 @@ export default function SafeRoute() {
                             ["Heat and flood score", Number.isFinite(selectedRoute.climateScore) ? Math.round(selectedRoute.climateScore) + " / 100" : "Unavailable"],
                             ["Three-day forecast coverage", Number.isInteger(selectedRoute.sampledCheckpoints) ? language==="ta" ? selectedRoute.sampledCheckpoints+" இடங்களில் "+selectedRoute.assessedCheckpoints : selectedRoute.assessedCheckpoints + " of " + selectedRoute.sampledCheckpoints + " checkpoints" : "Unknown"],
                         ].map(([label,value]) => <div key={label}><dt><Translated>{label}</Translated></dt><dd>{t(value)}</dd></div>)}</dl>
-                        <VoiceGuidance route={selectedRoute} onPosition={setNavPosition} />
+                        <VoiceGuidance route={selectedRoute} onPosition={setNavPosition} stops={stops}
+                          onStart={()=>setTracking(false)}
+                          onDeviation={(coords,visited)=>{
+                            if(loading) return;
+                            setGpsMessage(t("Looking for a new route…"));
+                            handleCalculateRoute(null,{name:"My location",latitude:coords.latitude,
+                              longitude:coords.longitude,accuracy:coords.accuracy},mode,visited);
+                          }}/>
                         <TripForecast route={selectedRoute} mode={mode} stops={stops}/>
                     </section>}
                     {/* =================================================

@@ -3,6 +3,7 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
 const proxy = {
+  '/api/community': 'http://127.0.0.1:5000',
   '/api/forecast-alerts': 'http://127.0.0.1:5000',
   '/api/places': 'http://127.0.0.1:5000',
   '/api/risk/current': 'http://127.0.0.1:5000',
