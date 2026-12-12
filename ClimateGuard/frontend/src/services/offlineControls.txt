@@ -6,6 +6,8 @@ document.documentElement.lang=d.language;
 document.title=el("heading").textContent=tr("Saved journey","சேமித்த பயணம்");
 const map=L.map("map",{preferCanvas:true,maxZoom:20,minZoom:3});
 map.attributionControl.addAttribution("© OpenStreetMap contributors · openstreetmap.org/copyright");
+// Initialise the canvas bounds before attaching populated street groups.
+map.fitBounds(d.journeys[0].path,{padding:[20,20],maxZoom:17});
 const streetsLayer=L.layerGroup().addTo(map);
 const route=L.polyline(d.journeys[0].path,{color:"#2563eb",weight:5,interactive:false}).addTo(map);
 const ends=L.layerGroup().addTo(map);
