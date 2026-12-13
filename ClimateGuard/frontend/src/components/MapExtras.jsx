@@ -220,16 +220,17 @@ export default function MapExtras({routes,mode,stops,route,previewPath,view,setV
   const {t,language}=useLanguage();
 
   const path=route?.geometry?.coordinates || previewPath;
+  const [progress,setProgress]=useState("");
   const [download,setDownload]=useState("");
   async function streets(quick=false) {
     setDownload("Downloading streets…");
     try {
       const {streetMapFile}=await import("../services/offlineStreets");
-      const {file,hasStreets}=await streetMapFile(route,mode,stops.map(s=>[s.place.latitude,s.place.longitude]),routes,language,quick);
+      const {file,hasStreets,partial}=await streetMapFile(route,mode,stops.map(s=>[s.place.latitude,s.place.longitude]),routes,language,quick,(done,total)=>setProgress(done+" / "+total));
       const url=URL.createObjectURL(file);
       const a=document.createElement("a"); a.href=url; a.download=hasStreets?"climateguard-offline-streets.html":"climateguard-journey.html"; a.click();
-      setTimeout(()=>URL.revokeObjectURL(url),2000); setDownload(hasStreets?"Open the downloaded HTML file to use it offline.":"Saved routes and turns only. Import a local OSM file for nearby streets and rerouting.");
-    } catch (error) {setDownload(error.message || "Street download failed.");}
+      setTimeout(()=>URL.revokeObjectURL(url),2000); setDownload(partial ? (language==="ta" ? "சில சாலைகள் மட்டும் சேமிக்கப்பட்டன. விடுபட்ட பகுதிகளுக்கு மீண்டும் பதிவிறக்கவும்." : "Partial streets saved. Download again on this page to retry missing areas.") : hasStreets?"Open the downloaded HTML file to use it offline.":"Saved routes and turns only. Import a local OSM file for nearby streets and rerouting.");
+    } catch (error) {setDownload(error.message || "Street download failed.");} finally {setProgress("");}
   }
   function save() {
     const url=URL.createObjectURL(new Blob([offlineMap(path)],{type:"image/svg+xml"}));
@@ -244,6 +245,6 @@ export default function MapExtras({routes,mode,stops,route,previewPath,view,setV
       : "Street downloads use a saved Coimbatore extract where available. Otherwise VK Maps receives approximate route areas. Save without streets to skip this request."}</small>}
     <button type="button" disabled={!route || download==="Downloading streets…"} onClick={()=>streets(false)}>{t("Download offline streets and directions")}</button></div>
     <button type="button" disabled={!route || download==="Downloading streets."} onClick={()=>streets(true)}>{t("Save routes and turns without streets")}</button>
-    <p role="status"><Translated>{download}</Translated></p>
+    <p role="status"><Translated>{download}</Translated> {progress}</p>
     </section>;
 }

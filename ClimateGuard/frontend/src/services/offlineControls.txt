@@ -36,6 +36,10 @@ function showStreets(){
   pick.disabled=!d.streets.length;
   el("coverage").textContent=pick.disabled?tr("Routes and turns only. Load streets to reroute.","வழிகளும் திருப்பங்களும் மட்டும். மாற்று வழிக்கு சாலைத் தரவை ஏற்றவும்."):tr("Street coverage is limited to the loaded area.","ஏற்றிய பகுதிக்கு மட்டுமே சாலைத் தகவல் உள்ளது.");
   route.bringToFront();
+  if(d.missing?.length && d.streets.length){
+    el("coverage").textContent=tr("Partial street download. Orange dashes mark missing sections on the original route. Rerouting may fail.","சில சாலைகள் பதிவிறக்கப்படவில்லை. அசல் வழியில் ஆரஞ்சு கோடுகள் அந்தப் பகுதிகளைக் காட்டும். மாற்று வழி கிடைக்காமல் போகலாம்.");
+    for(const line of d.missing) L.polyline(line,{color:"#c2410c",weight:6,dashArray:"7 7",interactive:false}).addTo(streetsLayer);
+  }
 }
 function restore(){
   selectStart(false);
@@ -74,6 +78,7 @@ el("import").onchange=async event=>{
       members:[...rel.querySelectorAll("member")].map(m=>({type:m.getAttribute("type"),ref:m.getAttribute("ref"),role:m.getAttribute("role")}))
     })).filter(r=>r.tags.type==="restriction");
     el("snapshot").textContent="";
+    d.missing=[];
     d.streets=roads;
     restore();
     showStreets();

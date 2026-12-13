@@ -28,6 +28,17 @@ export default function VoiceGuidance({route, onPosition, onDeviation, onStart, 
   });
   const language=preferred || (ui==="ta"?"ta-IN":"en-IN");
   const tamil = language === "ta-IN";
+  const [voiceUnavailable,setVoiceUnavailable]=useState(false);
+  useEffect(()=>{
+    const engine=window.speechSynthesis;
+    function checkVoice(){
+      const voices=engine?.getVoices?.() || [];
+      setVoiceUnavailable(!voices.some(v=>v.lang.toLowerCase().split(/[-_]/)[0]===language.slice(0,2)));
+    }
+    checkVoice();
+    engine?.addEventListener?.("voiceschanged",checkVoice);
+    return ()=>engine?.removeEventListener?.("voiceschanged",checkVoice);
+  },[language]);
   const previous = useRef(null);
   const steps = route.steps;
   const path = route.geometry?.coordinates;
@@ -55,6 +66,15 @@ export default function VoiceGuidance({route, onPosition, onDeviation, onStart, 
       const onRoute = progress.offset <= Math.max(55, coords.accuracy);
       const minutes = route.distanceKm > 0 && route.durationMinutes > 0
         ? Math.ceil(route.durationMinutes * Math.min(1, progress.remaining / (route.distanceKm * 1000))) : null;
+      // Advance past maneuvers missed between GPS samples, only after a good fix.
+      if (onRoute && coords.accuracy<=35) {
+        while (next+1 < (steps?.length || 0)) {
+          const [longitude,latitude]=steps[next].point;
+          const atTurn=routeProgress(path,{longitude,latitude});
+          if(atTurn.offset>30 || atTurn.remaining-progress.remaining<=Math.max(45,coords.accuracy*2)) break;
+          next++;
+        }
+      }
       const turn = steps?.[next];
       onPosition({point:[coords.latitude, coords.longitude], accuracy:coords.accuracy, heading:coords.heading,
         guidance:onRoute ? {turn:turn ? direction(turn,tamil) : (tamil ? "பாதையில் தொடரவும்" : "Follow the highlighted route"),
@@ -67,10 +87,11 @@ export default function VoiceGuidance({route, onPosition, onDeviation, onStart, 
         return;
       }
       if (lastBucket === "away") lastBucket = null;
-      if (!steps?.length) {
+      // A maneuver list can end before the destination. Only GPS arrival ends guidance.
+      if (!steps?.length || next >= steps.length || (progress.remaining < 25 && progress.offset < 25 && coords.accuracy <= 25)) {
         const {offset, remaining} = progress;
         const offRoute = offset > Math.max(55,coords.accuracy);
-        const arrived = !offRoute && remaining < 25 && offset < 25;
+        const arrived = !offRoute && remaining < 25 && offset < 25 && coords.accuracy <= 25;
         const text = tamil ? (arrived ? "இலக்கை நெருங்கிவிட்டீர்கள்." : "குறிக்கப்பட்ட வழியில் செல்லவும். மீதமுள்ள தூரம் " + Math.ceil(remaining/10)*10 + " மீட்டர்.") : offRoute ? "You are away from the selected route. Check the map." : arrived ?
           "Near the route destination." : "Follow the highlighted route. " + Math.ceil(remaining/10)*10 + " metres remaining.";
         const bucket = offRoute ? "away" : arrived ? "arrived" : Math.ceil(remaining/250);
@@ -83,6 +104,14 @@ export default function VoiceGuidance({route, onPosition, onDeviation, onStart, 
         (lng-coords.longitude)*Math.cos(lat*Math.PI/180));
       const step = steps[next];
       const distance = range(step.point);
+      const finalPoint=path.at(-1);
+      const atDestinationStep=next===steps.length-1 && (step.type==="arrive" ||
+        Math.hypot(step.point[0]-finalPoint[0],step.point[1]-finalPoint[1])<.0001);
+      if(atDestinationStep){
+        setMessage(tamil ? "சேருமிடத்திற்கு மீதமுள்ள தூரம்: "+Math.round(progress.remaining)+" மீ" :
+          Math.round(progress.remaining)+" m remaining to destination");
+        return;
+      }
       if (distance > (step.type === "arrive" ? 25 : 55)) {
         setMessage(tamil ? (next === 0 ? "சாலைத் தொடக்கம் சுமார் " + Math.round(distance) + " மீட்டர் தொலைவில் உள்ளது." :
           Math.round(distance) + " மீட்டரில் " + direction(step,tamil)) : next === 0 ? "Mapped road start is about " + Math.round(distance) + " m from the device estimate." :
@@ -97,11 +126,18 @@ export default function VoiceGuidance({route, onPosition, onDeviation, onStart, 
         previous.current = key;
       }
       next++;
-      if (next === steps.length) { open = false; setActive(false); }
+
     }, error => {
       if (!open) return;
       setMessage(error.code === 1 ? (tamil ? "குரல் வழிகாட்டலுக்கு இருப்பிட அனுமதி வழங்கவும்." : "Allow location access to use voice guidance.") : (tamil ? "GPS கிடைக்கவில்லை. மீண்டும் முயலவும்." : "GPS unavailable. Try again."));
-      setActive(false);
+      clearTimeout(deadline);
+      onPosition(null);
+      if (error.code === 1) {
+        open = false;
+        setActive(false);
+      } else {
+        setMessage(tamil ? "GPS இணைப்புக்காகக் காத்திருக்கிறது. வழிகாட்டல் தானாகத் தொடரும்." : "Waiting for GPS. Guidance will resume when a fresh position arrives.");
+      }
     }, {enableHighAccuracy:true, maximumAge:0, timeout:20000});
     return () => { open = false; clearTimeout(deadline); navigator.geolocation.clearWatch(watch); onPosition(null); };
   }, [active, steps, path, onPosition, language, tamil, route.distanceKm, route.durationMinutes,stops]);
@@ -128,6 +164,7 @@ export default function VoiceGuidance({route, onPosition, onDeviation, onStart, 
     <label><input type="checkbox" checked={automatic} onChange={e=>setAutomatic(e.target.checked)}/>
       {tamil?"வழி தவறினால் தானாக மாற்று வழி தேடு":"Automatically reroute when off course"}</label>
     <small role="status">{message || (steps?.length ? (tamil ? "திருப்பங்களுக்கான வழிகாட்டல்" : "Turn-by-turn guidance") : (tamil ? "குறிக்கப்பட்ட சாலையில் செல்லுங்கள்" : "GPS route progress · Follow the highlighted road"))}</small>
+    {voiceUnavailable && <p>{tamil ? "இந்தச் சாதனத்தில் தமிழ் குரல் கண்டறியப்படவில்லை. திரையில் வழிமுறைகளைப் பார்க்கலாம்." : "No English voice detected on this device. On-screen directions remain available."}</p>}
     {steps?.length > 0 && <details><summary><Translated>Step-by-step directions (</Translated>{steps.length})</summary>
       <ol>{steps.map((step,index) => <li key={index}>{direction(step,tamil)}</li>)}</ol></details>}</div>;
 }
