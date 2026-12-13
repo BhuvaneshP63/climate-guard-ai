@@ -88,3 +88,24 @@ class LiveHealthTest(unittest.TestCase):
         self.assertEqual(match[0]["kind"], "flood")
         self.assertEqual(match[0]["issuedAt"], "2020-01-01T00:00:00Z")
         self.assertEqual(route_notices([[76,10],[79,10]], [], snapshot=snapshot), [])
+
+    def test_partial_feed_keeps_valid_tamil_notices(self):
+        feed = fromstring("<rss><channel><item><title>டெங்கு</title><link>/a</link></item><item><title>Flood</title><link>/b</link></item></channel></rss>")
+        alert = fromstring("<alert><identifier>T</identifier><status>Actual</status><scope>Public</scope><msgType>Alert</msgType><sent>2020-01-01T00:00:00Z</sent><info><event>Warning</event><headline>டெங்கு</headline><expires>2099-01-01T00:00:00Z</expires><area><areaDesc>Coimbatore</areaDesc></area></info></alert>")
+        def read(url):
+            if url.endswith("/b"):
+                raise ValueError("bad XML")
+            return feed if url==live_health.FEED else alert
+        with patch.object(live_health,"xml",side_effect=read):
+            result=live_health.refresh()
+        self.assertEqual(result["status"],"partial")
+        self.assertIsNone(result["lastSuccessAt"])
+        self.assertEqual([item["kind"] for item in result["notices"]],["health"])
+
+    def test_road_wording(self):
+        from health_alerts import road_message
+        for title in ("Bridge not reopened", "Road may be closed", "Highway closed and reopened", "Reopening planned"):
+            self.assertEqual(road_message(title),"notice")
+        self.assertEqual(road_message("Road closed"),"closure")
+        self.assertEqual(road_message("NH 44 reopened"),"reopening")
+        self.assertEqual(road_message("சாலை மீண்டும் திறக்கப்பட்டது"),"reopening")

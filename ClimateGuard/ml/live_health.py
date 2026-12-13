@@ -11,12 +11,13 @@ from xml.etree import ElementTree as ET
 import requests
 
 FEED = "https://sachet.ndma.gov.in/cap_public_website/rss/rss_india.xml"
-HEALTH = re.compile(r"outbreak|epidemic|pandemic|containment|cholera|dengue|measles|nipah|influenza|covid|public health|chickenpox", re.I)
-FLOOD_EVENT = re.compile(r"\bflood(?:ing|s)?\b|inundation|waterlogging", re.I)
+HEALTH = re.compile(r"outbreak|epidemic|pandemic|containment|cholera|dengue|measles|nipah|influenza|covid|public health|chickenpox|டெங்கு|காலரா|தொற்றுநோய்|பறவைக் காய்ச்சல்|நிபா|கட்டுப்பாட்டு பகுதி", re.I)
+FLOOD_EVENT = re.compile(r"\bflood(?:ing|s)?\b|inundation|waterlogging|வெள்ளம்|வெள்ளப்|நீர் தேக்கம்", re.I)
 ROAD_EVENT = re.compile(
     r"\b(?:roads?|highways?|bridges?)\b.{0,65}\b(?:closed|closures?|blocked|reopened|reopening|impassable)\b"
     r"|\b(?:closure|reopening|blocking) of (?:the )?(?:road|highway|bridge)\b"
     r"|சாலை.{0,40}(?:மூட|தடை|திறக்க)", re.I)
+ROAD_EVENT = re.compile(ROAD_EVENT.pattern + r"|(?:சாலை|பாலம்|நெடுஞ்சாலை).{0,60}(?:மூட|தடை|திறக்க|திறப்பு)|(?:NH|SH)[ -]?[0-9]+.{0,45}(?:closed|reopened|blocked)",re.I)
 _lock = Lock()
 _cache = None
 _until = 0
@@ -90,10 +91,10 @@ def read_alert(url):
         return retired, notices
     for info in doc.findall("info"):
         event = info.findtext("event","")
-        kind = "health" if HEALTH.search(event) else "flood" if FLOOD_EVENT.search(event) else None
         headline = info.findtext("headline") or event
-        road = ROAD_EVENT.search(event + " " + headline)
-        if not kind and not road:
+        summary = event + " " + headline
+        kinds = [kind for kind, pattern in (("health", HEALTH), ("flood", FLOOD_EVENT), ("road", ROAD_EVENT)) if pattern.search(summary)]
+        if not kinds:
             continue
         start = info.findtext("effective") or doc.findtext("sent")
         end = info.findtext("expires")
@@ -112,7 +113,7 @@ def read_alert(url):
                     polygons.append([ring])
             geometry = dict(type="MultiPolygon",coordinates=polygons) if polygons else None
             label = area.findtext("areaDesc","").strip()
-            for category in ([kind] if kind else []) + (["road"] if road else []):
+            for category in kinds:
                 notices.append(dict(identifier=doc.findtext("identifier"), kind=category, issuedAt=doc.findtext("sent") or start,
                                 title=headline, district=label,
                                 geometry=geometry, source=url, startsAt=start, expiresAt=end,
@@ -140,12 +141,22 @@ def refresh():
             links = list(dict.fromkeys(links))
             if len(links)>80:
                 raise ValueError("Feed exceeds processing window")
+            failures = 0
             with ThreadPoolExecutor(max_workers=6) as pool:
-                for removed, records in pool.map(read_alert,links):
+                jobs = [pool.submit(read_alert, link) for link in links]
+                for job in jobs:
+                    try:
+                        removed, records = job.result()
+                    except (requests.RequestException, ET.ParseError, ValueError, TypeError):
+                        failures += 1
+                        continue
                     retired.update(removed)
                     notices.extend(records)
-            status = "checked"
-            last_success = datetime.now(timezone.utc).isoformat()
+            if failures and failures == len(links):
+                raise ValueError("All bulletin requests failed")
+            status = "partial" if failures else "checked"
+            last_success = ((_cache or {}).get("lastSuccessAt") if failures
+                            else datetime.now(timezone.utc).isoformat())
         except (requests.RequestException, ET.ParseError, ValueError, TypeError):
             status = "unavailable"
             last_success = (_cache or {}).get("lastSuccessAt")

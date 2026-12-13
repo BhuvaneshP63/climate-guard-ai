@@ -1,5 +1,6 @@
 """Local snapshot of dated health notices. All geometry uses GeoJSON lon/lat."""
 import json
+import re
 import os
 from districts import canonical, crossed
 from datetime import date, datetime, timezone, timedelta
@@ -49,6 +50,15 @@ def read_snapshot():
     return {"checkedAt": None, "notices": []}
 
 
+def road_message(title):
+    # Classify only unambiguous wording in the bulletin, never infer segment access.
+    if re.search(r"(?i)\b(not|no|may|likely|expected|possible|planned|could|will|if|forecast|scheduled|tomorrow|might|risk)\b|இல்லை|வாய்ப்பு|படலாம்|ப்படும்|திட்டம்|நாளை",title):
+        return "notice"
+    closed = bool(re.search(r"(?i)\b(closed|blocked|impassable)\b|மூடப்பட்டது|மூடப்பட்டுள்ளது|தடை விதிக்கப்பட்டது",title))
+    reopened = bool(re.search(r"(?i)\breopened\b|மீண்டும் திறக்கப்பட்டது|மீண்டும் திறக்கப்பட்டுள்ளது",title))
+    return "notice" if closed == reopened else "closure" if closed else "reopening"
+
+
 def route_notices(line, names, today=None, snapshot=None):
     today = today or datetime.now(timezone(timedelta(hours=5, minutes=30))).date()
     snapshot = read_snapshot() if snapshot is None else snapshot
@@ -85,6 +95,7 @@ def route_notices(line, names, today=None, snapshot=None):
             if kind in ("health", "flood", "road"):
                 notice.update(issuedAt=alert.get("issuedAt", alert["startsAt"]), startsAt=alert["startsAt"], expiresAt=alert["expiresAt"])
             if kind == "road":
+                notice["roadMessage"] = road_message(notice["title"])
                 notice["scope"] = "area" if geometry else "district"
             if kind == "containment":
                 notice["geometry"] = geometry

@@ -131,12 +131,12 @@ function DistrictStatus(){
       <a href="https://www.idsp.mohfw.gov.in/index4.php?lang=1&level=0&lid=3689&linkid=406" target="_blank" rel="noreferrer">{t("IDSP weekly outbreak reports (historical)","வாராந்திர நோய்ப் பரவல் பதிவுகள்")}</a>
       <a href="https://mausam.imd.gov.in/chennai/" target="_blank" rel="noreferrer">{t("IMD Chennai weather warnings","சென்னை வானிலை எச்சரிக்கைகள்")}</a>
       <a href={data.source} target="_blank" rel="noreferrer">NDMA SACHET</a>
-      <p>{data.status==="checked"?t("Feed checked","சரிபார்த்த நேரம்"):unknown} · {new Date(data.checkedAt).toLocaleString()}</p>
+      <p>{data.status==="partial"?t("Some official notices could not be checked.","சில அரசு அறிவிப்புகளைச் சரிபார்க்க முடியவில்லை."):data.status==="checked"?t("Feed checked","சரிபார்த்த நேரம்"):unknown} · {new Date(data.checkedAt).toLocaleString()}</p>
       {data.status!=="checked"&&data.lastSuccessAt&&<p>{t("Last successful check","கடைசி வெற்றிகரமான சரிபார்ப்பு")} · {new Date(data.lastSuccessAt).toLocaleString()}</p>}
       {data.snapshotAt&&<p>{t("Local records updated","உள்ளூர் பதிவுகள் புதுப்பிக்கப்பட்ட நேரம்")} · {new Date(data.snapshotAt).toLocaleString()}</p>}
       {data.districts.map(d=><article key={d.name}><strong>{d.name}</strong>
         {!d.notices.length&&" · "+unknown}
-        {d.notices.map((n,i)=><p key={i}>{labels[n.kind]} · <a href={n.source} target="_blank" rel="noreferrer">{n.title}</a>
+        {d.notices.map((n,i)=><p key={i}>{n.roadMessage==="closure"?t("Closure reported in bulletin","மூடப்பட்டதாக அறிவிப்பு"):n.roadMessage==="reopening"?t("Reopening reported in bulletin","மீண்டும் திறந்ததாக அறிவிப்பு"):labels[n.kind]} · <a href={n.source} target="_blank" rel="noreferrer">{n.title}</a>
           {n.issuedAt&&new Date(n.issuedAt).toLocaleString()} · {n.startsAt?new Date(n.startsAt).toLocaleString():n.from} – {n.expiresAt?new Date(n.expiresAt).toLocaleString():n.through}</p>)}
       </article>)}
     </>}

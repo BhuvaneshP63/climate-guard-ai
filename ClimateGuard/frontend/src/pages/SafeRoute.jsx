@@ -1246,6 +1246,7 @@ export default function SafeRoute() {
                                 {routeData.liveHealth?.lastSuccessAt && <p><Translated>Last successful check:</Translated> {new Date(routeData.liveHealth.lastSuccessAt).toLocaleString("en-IN", {timeZone:"Asia/Kolkata"})} IST</p>}
                                 {routeData.healthCheckedAt && <p><Translated>Imported records checked:</Translated> {new Date(routeData.healthCheckedAt).toLocaleString("en-IN", {timeZone:"Asia/Kolkata"})} IST</p>}
                             </details>
+                            {routeData.liveHealth?.status === "partial" && <p role="status"><Translated>Some official notices could not be checked. Coverage is incomplete.</Translated></p>}
                             {routeData.liveHealth?.status === "cached" && <p><Translated>Cached advisories. Recent updates or cancellations could be missing.</Translated></p>}
                             {(selectedRoute.healthAlerts || []).map(alert => (
                                 <article key={[alert.kind,alert.title,alert.district,alert.from].join("-")}>
@@ -1264,6 +1265,8 @@ export default function SafeRoute() {
                                 <p><Translated>These notices cover the surrounding area. Check the source for affected roads and reopening times.</Translated></p>
                                 {selectedRoute.roadNotices.map((notice,index) => <p key={notice.source + index}>
                                     <strong><Translated>{notice.scope === "area" ? "Area notice" : "District notice"}</Translated></strong> · {notice.district}<br/>
+                                    {notice.roadMessage==="closure"&&<strong><Translated>Closure reported in bulletin</Translated> · </strong>}
+                                    {notice.roadMessage==="reopening"&&<strong><Translated>Reopening reported in bulletin</Translated> · </strong>}
                                     <a href={notice.source} target="_blank" rel="noreferrer">{notice.title}</a><br/>
                                     <Translated>Issued</Translated> {notice.issuedAt} <Translated>· Valid through</Translated> {notice.expiresAt}
                                 </p>)}
