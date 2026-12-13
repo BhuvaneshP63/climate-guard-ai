@@ -94,3 +94,28 @@ html[data-theme] .dashboard-layout .top-navbar .cg-language:has(select){backgrou
   .dashboard-layout .top-navbar .header-place-panel{width:calc(100vw - 86px)}
 }
 @media(max-width:360px){.dashboard-layout .top-navbar .location-display svg:first-child{display:none}}
+
+/* Shared action palette for the navigation bar, location tools and journeys. */
+.dashboard-layout .journey-actions{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}
+html[data-theme] .dashboard-layout .top-navbar .cg-language:has(select),
+html[data-theme] .dashboard-layout .main-content :is(.page-heading>button,.cg-history>button,.journey-actions>button,.offline-save,[aria-label="Additional map views"]>button) {
+  background:linear-gradient(110deg,#1257b5,#086c87)!important;
+  color:#fff!important;border:1px solid #68b9dc!important;border-radius:12px;
+  line-height:1.35;min-height:44px;cursor:pointer;
+}
+html[data-theme] .dashboard-layout .top-navbar .cg-language :is(select,svg){color:white!important;background:transparent!important}
+html[data-theme] .dashboard-layout .top-navbar .cg-language option{color:#10304b;background:white}
+html[data-theme] .dashboard-layout .main-content :is(.page-heading>button,.cg-history>button,.journey-actions>button,.offline-save,[aria-label="Additional map views"]>button){
+  padding:11px 17px;font-family:inherit;font-weight:600;font-size:.95rem;overflow-wrap:anywhere;
+}
+html[data-theme] .dashboard-layout .main-content :is(.journey-actions>button:first-child,.cg-history>button:enabled,.offline-save){
+  background:#006c66!important;color:white!important;border-color:#4ccabc!important
+}
+.dashboard-layout .offline-save{display:block;width:fit-content;max-width:100%;margin:12px 0}
+.dashboard-layout .cg-history .page-heading{display:flex;align-items:center;flex-wrap:wrap;gap:12px;justify-content:space-between}
+html[data-theme] .dashboard-layout .main-content .place-picker:has(input){background:#d9f5f4!important;border:1px solid #37aaa9}
+html[data-theme] .dashboard-layout .main-content .place-picker .tn-place input{
+  background:#f0f8ff!important;color:#113450!important;border:2px solid #2680ae!important;border-radius:10px;padding:12px 14px;
+}
+html[data-theme] .dashboard-layout .main-content :is(.page-heading,.journey-actions,.cg-history)>button:disabled{opacity:.72!important;cursor:not-allowed}
+.dashboard-layout :is(.journey-actions,.page-heading)>button:enabled:hover,.dashboard-layout .offline-save:hover{filter:brightness(1.14)}

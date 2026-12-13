@@ -12,6 +12,7 @@ export default function RiskPrediction(){
   const [revision,setRevision] = useState(0);
   const [result,setResult] = useState(null);
   useEffect(()=>{
+    if (!location) return;
     const controller=new AbortController();
     getCurrentRisk(location.name,controller.signal,location).then(data=>{
       if (!controller.signal.aborted) setResult({location,revision,data});
@@ -23,10 +24,10 @@ export default function RiskPrediction(){
   const ready=result?.location===location && result.revision===revision;
   const data=ready && result.data;
   return <section className="data-page">
-    <header className="page-heading"><h1>{t("Risk Prediction")}</h1><button type="button" disabled={!ready} onClick={()=>setRevision(revision+1)}>{t("Refresh")}</button></header>
+    <header className="page-heading"><h1>{t("Risk Prediction")}</h1><button type="button" disabled={!location || !ready} onClick={()=>setRevision(revision+1)}>{t("Refresh")}</button></header>
     <LocationMap/>
     <section className="dashboard-card" aria-live="polite"><h2>{t("Three-day forecast")}</h2>
-      {!ready ? <p>{t("Loading forecast…")}</p> : !data ? <p>{t("Status unknown. Forecast unavailable. Try Refresh.")}</p> : <>
+      {!location ? <p>{t("Choose location")}</p> : !ready ? <p>{t("Loading forecast…")}</p> : !data ? <p>{t("Status unknown. Forecast unavailable. Try Refresh.")}</p> : <>
         <p>{data.displayName} · {data.forecastSource}</p>
         <h3>{t(data.riskLevel)} · {data.climateScore}/100</h3>
         <p><Translated>Heat ·</Translated> {t(data.heatRisk)} <Translated>· Peak</Translated> {data.temperatureMetric} · {formatTemperature(data.maxTemperature,readPreferences().unit)}</p>

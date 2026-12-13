@@ -13,7 +13,9 @@ export default function History() {
   function change(action, message) {
     try { action(); setStatus(message); } catch { setStatus("Browser storage is unavailable."); }
   }
-  return <section className="dashboard-card cg-history"><h1>{t("Location and journey history")}</h1>
+  return <section className="dashboard-card cg-history"><header className="page-heading"><h1>{t("Location and journey history")}</h1>
+      <button type="button" onClick={()=>{setItems(routeHistory());setEnabled(historyEnabled());setStatus("");}}>{t("Refresh")}</button>
+    </header>
     <p><Translated>Keep up to 30 recent journeys on this device.</Translated></p>
     <label><input type="checkbox" checked={enabled} onChange={e => change(() => {
       setHistoryEnabled(e.target.checked); setEnabled(e.target.checked);

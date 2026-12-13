@@ -32,6 +32,7 @@ export default function JourneyLibrary({journey,route}) {
     catch { setMessage("This browser could not save your changes."); return false; }
   }
   return <section aria-label="Saved journeys">
+    <div className="journey-actions">
     <button type="button" disabled={!valid(journey)} onClick={() => {
       if (persist([{...journey,line:route?.geometry?.coordinates},...saved.filter(item => url(item) !== url(journey))])) setMessage("Journey saved on this device.");
     }}><Translated>Save journey</Translated></button>
@@ -39,6 +40,7 @@ export default function JourneyLibrary({journey,route}) {
       try { await navigator.clipboard.writeText(url(journey)); setMessage("Journey link copied, including your stops."); }
       catch { setMessage(url(journey)); }
     }}><Translated>Copy journey link</Translated></button>
+    </div>
     <p role="status" style={{overflowWrap:"anywhere"}}><Translated>{message}</Translated></p>
     {saved.map((item,index) => <div key={index}><a href={url(item)} onClick={event => {
       event.preventDefault(); location.assign(url(item)); location.reload();

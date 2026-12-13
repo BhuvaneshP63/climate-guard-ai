@@ -1,3 +1,4 @@
+import {streetMapFile} from "../services/offlineStreets";
 import {Translated} from "../services/language";
 import {useLanguage} from "../services/language";
 
@@ -222,15 +223,37 @@ export default function MapExtras({routes,mode,stops,route,previewPath,view,setV
   const path=route?.geometry?.coordinates || previewPath;
   const [progress,setProgress]=useState("");
   const [download,setDownload]=useState("");
+  const [attachment,setAttachment]=useState(null);
+  const generation=useRef(0);
+  useEffect(()=>{
+    const reset=setTimeout(()=>{setAttachment(null);setDownload("");setProgress("");},0);
+    return ()=>{clearTimeout(reset);generation.current=null;};
+  },[route,mode,language]);
+  useEffect(()=>()=>{if(attachment) URL.revokeObjectURL(attachment.url);},[attachment]);
+  const current=attachment && attachment.route===route && attachment?.mode===mode && attachment?.language===language;
   async function streets(quick=false) {
+    const id=Symbol();
+    generation.current=id;
+    setAttachment(null);
     setDownload("Downloading streets…");
     try {
-      const {streetMapFile}=await import("../services/offlineStreets");
-      const {file,hasStreets,partial}=await streetMapFile(route,mode,stops.map(s=>[s.place.latitude,s.place.longitude]),routes,language,quick,(done,total)=>setProgress(done+" / "+total));
+
+      const {file,hasStreets,partial}=await streetMapFile(route,mode,stops.filter(s=>s.place).map(s=>[s.place.latitude,s.place.longitude]),routes,language,quick,(done,total)=>id===generation.current && setProgress(done+" / "+total));
+      if(id!==generation.current) return;
       const url=URL.createObjectURL(file);
-      const a=document.createElement("a"); a.href=url; a.download=hasStreets?"climateguard-offline-streets.html":"climateguard-journey.html"; a.click();
-      setTimeout(()=>URL.revokeObjectURL(url),2000); setDownload(partial ? (language==="ta" ? "சில சாலைகள் மட்டும் சேமிக்கப்பட்டன. விடுபட்ட பகுதிகளுக்கு மீண்டும் பதிவிறக்கவும்." : "Partial streets saved. Download again on this page to retry missing areas.") : hasStreets?"Open the downloaded HTML file to use it offline.":"Saved routes and turns only. Import a local OSM file for nearby streets and rerouting.");
-    } catch (error) {setDownload(error.message || "Street download failed.");} finally {setProgress("");}
+      const name=hasStreets?"climateguard-offline-streets.html":"climateguard-journey.html";
+      setAttachment({route,mode,language,url,name});
+      const a=document.createElement("a");
+      a.href=url;
+      a.download=name;
+      document.body.append(a);
+      try { a.click(); } finally { a.remove(); }
+      setDownload(partial ? (language==="ta" ? "சில சாலைகள் மட்டும் சேமிக்கப்பட்டன. விடுபட்ட பகுதிகளுக்கு மீண்டும் பதிவிறக்கவும்." : "Partial streets saved. Download again on this page to retry missing areas.") : hasStreets?"Open the downloaded HTML file to use it offline.":"Saved routes and turns only. Import a local OSM file for nearby streets and rerouting.");
+    } catch (error) {
+      if(id===generation.current) setDownload(error.message || "Street download failed.");
+    } finally {
+      if(id===generation.current) setProgress("");
+    }
   }
   function save() {
     const url=URL.createObjectURL(new Blob([offlineMap(path)],{type:"image/svg+xml"}));
@@ -245,6 +268,9 @@ export default function MapExtras({routes,mode,stops,route,previewPath,view,setV
       : "Street downloads use saved street data in selected town centres. Otherwise VK Maps receives approximate route areas. Save without streets to skip this request."}</small>}
     <button type="button" disabled={!route || download==="Downloading streets…"} onClick={()=>streets(false)}>{t("Download offline streets and directions")}</button></div>
     <button type="button" disabled={!route || download==="Downloading streets."} onClick={()=>streets(true)}>{t("Save routes and turns without streets")}</button>
+    {current && <a className="offline-save" href={attachment.url} download={attachment.name}>
+      {language==="ta"?"\u0baa\u0ba4\u0bbf\u0bb5\u0bbf\u0bb1\u0b95\u0bcd\u0b95\u0bc1":"Save file"} &middot; {attachment.name}
+    </a>}
     <p role="status"><Translated>{download}</Translated> {progress}</p>
     </section>;
 }
