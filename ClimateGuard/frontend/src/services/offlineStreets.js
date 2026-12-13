@@ -1,3 +1,4 @@
+import centreBounds from "./centreBounds.json";
 import {collectStreets} from "./collectStreets.js";
 import {direction} from "./directions.js";
 import solver from "./offlineRouting.js?raw";
@@ -19,6 +20,19 @@ async function fetchStreets(path,progress) {
     } catch { /* Older browsers can still request a live extract. */ }
   }
 
+  const area=Object.keys(centreBounds).find(name=>{
+    const [south,west,north,east]=centreBounds[name];
+    return path.length && path.every(([x,y])=>x>=west && x<=east && y>=south && y<=north);
+  });
+  if(area){
+    try {
+      const response=await fetch("/assets/tn-centres-v1.bin");
+      if(!response.ok) throw Error("Local extract unavailable");
+      const stream=response.body.pipeThrough(new DecompressionStream("gzip"));
+      const pack=(await new Response(stream).json()).packs[area];
+      if(pack?.streets?.length && pack.osmBase) return pack;
+    } catch { /* Keep the live download option for older browsers. */ }
+  }
   if(!cacheByPath.has(path)) cacheByPath.set(path,new Map());
   const deadline=Date.now()+300000;
   return collectStreets(path,section=>fetchSegment(section,deadline),cacheByPath.get(path),progress);

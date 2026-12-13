@@ -241,8 +241,8 @@ export default function MapExtras({routes,mode,stops,route,previewPath,view,setV
     {["Road map","Google road map","Traffic","Public transit","Satellite","Street View","Place reviews"].map(v=><button type="button" disabled={v !== "Road map" && !key} title={v !== "Road map" && !key ? "Google Maps is unavailable on this installation" : undefined} aria-pressed={view===v} key={v} onClick={()=>setView(v)}>{t(v)}</button>)}
     <button type="button" disabled={!route} onClick={save}>{t("Download route outline")}</button>
     {route && <small>{language==="ta"
-      ? "கோயம்புத்தூர் சாலைத் தரவு இல்லாத இடங்களில், தோராயமான வழித்தடம் VK Maps சேவைக்கு அனுப்பப்படும். இதைத் தவிர்க்க சாலைத் தரவின்றிச் சேமிக்கவும்."
-      : "Street downloads use a saved Coimbatore extract where available. Otherwise VK Maps receives approximate route areas. Save without streets to skip this request."}</small>}
+      ? "சேமித்த சாலைத் தரவு இல்லாத இடங்களில், தோராயமான வழித்தடம் VK Maps சேவைக்கு அனுப்பப்படும். இதைத் தவிர்க்க சாலைத் தரவின்றிச் சேமிக்கவும்."
+      : "Street downloads use saved street data in selected town centres. Otherwise VK Maps receives approximate route areas. Save without streets to skip this request."}</small>}
     <button type="button" disabled={!route || download==="Downloading streets…"} onClick={()=>streets(false)}>{t("Download offline streets and directions")}</button></div>
     <button type="button" disabled={!route || download==="Downloading streets."} onClick={()=>streets(true)}>{t("Save routes and turns without streets")}</button>
     <p role="status"><Translated>{download}</Translated> {progress}</p>

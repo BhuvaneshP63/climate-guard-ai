@@ -1,3 +1,4 @@
+import districtSources from "../services/districtSources.json";
 import {Translated} from "../services/language";
 import {useLanguage} from "../services/language";
 import TripForecast from "../components/TripForecast";
@@ -1241,6 +1242,13 @@ export default function SafeRoute() {
                             {selectedRoute.districtsCrossed?.length > 0 && <p>
                                 <strong>{language === "ta" ? "வழியில் உள்ள மாவட்டங்கள்" : "Districts along this route"}</strong>
                                 {" · "}{selectedRoute.districtsCrossed.join(", ")}
+                            </p>}
+                            {selectedRoute.districtsCrossed?.length > 0 && <p>
+                                {language === "ta" ? "உள்ளூர் அறிவிப்புகள் மற்றும் சாலை மாற்றங்களை மாவட்டத் தளங்களில் சரிபார்க்கவும்" : "Check district announcements for health orders and road updates"}
+                                {selectedRoute.districtsCrossed.map(name=>{
+                                    const url=districtSources[name.toLowerCase()];
+                                    return url && <span key={name}> · <a href={url} target="_blank" rel="noopener noreferrer">{name} ↗</a></span>;
+                                })}
                             </p>}
                             <p>{language === "ta"
                                 ? "மாவட்ட எல்லைகள் தோராயமானவை. உள்ளூர் சுகாதார அறிவிப்புகளும் சாலை மூடல் தகவல்களும் முழுமையாகக் கிடைக்காமல் இருக்கலாம்."

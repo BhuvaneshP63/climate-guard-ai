@@ -4,17 +4,13 @@ import { useEffect, useRef, useState } from "react";
 import { routeProgress } from "../services/routeProgress";
 
 import {direction} from "../services/directions";
-  function speak(text,language) {
-    if (window.speechSynthesis && window.SpeechSynthesisUtterance)
-      {
-        const utterance = new SpeechSynthesisUtterance(text);
-        utterance.lang = language;
-        window.speechSynthesis.speak(utterance);
-      }
-  }
-
+import {navigationAudio} from "../services/navigationAudio";
 import {deviationTracker} from "../services/deviation";
 export default function VoiceGuidance({route, onPosition, onDeviation, onStart, stops}) {
+  const [audioError,setAudioError]=useState(false);
+  const [audio]=useState(()=>navigationAudio(()=>setAudioError(true)));
+  const {speak}=audio;
+  useEffect(()=>()=>audio.dispose(),[audio]);
   const reroute=useRef(onDeviation);
   const visited=useRef(0);
   useEffect(()=>{visited.current=0;},[stops]);
@@ -82,7 +78,7 @@ export default function VoiceGuidance({route, onPosition, onDeviation, onStart, 
       if (progress.offset > Math.max(55, coords.accuracy)) {
         const away = tamil ? "தேர்ந்தெடுத்த வழியிலிருந்து விலகியுள்ளீர்கள். வரைபடத்தைப் பாருங்கள்." : "You are away from the selected route. Check the map.";
         setMessage(away);
-        if (lastBucket !== "away") speak(away,language);
+        if (lastBucket !== "away") speak(away,language,"away");
         lastBucket = "away";
         return;
       }
@@ -96,7 +92,7 @@ export default function VoiceGuidance({route, onPosition, onDeviation, onStart, 
           "Near the route destination." : "Follow the highlighted route. " + Math.ceil(remaining/10)*10 + " metres remaining.";
         const bucket = offRoute ? "away" : arrived ? "arrived" : Math.ceil(remaining/250);
         setMessage(text);
-        if (bucket !== lastBucket) { speak(text,language); lastBucket = bucket; }
+        if (bucket !== lastBucket) { speak(text,language,arrived?"arrive":"follow"); lastBucket = bucket; }
         if (arrived) { open = false; setActive(false); }
         return;
       }
@@ -133,6 +129,7 @@ export default function VoiceGuidance({route, onPosition, onDeviation, onStart, 
       clearTimeout(deadline);
       onPosition(null);
       if (error.code === 1) {
+        audio.stop();
         open = false;
         setActive(false);
       } else {
@@ -140,8 +137,8 @@ export default function VoiceGuidance({route, onPosition, onDeviation, onStart, 
       }
     }, {enableHighAccuracy:true, maximumAge:0, timeout:20000});
     return () => { open = false; clearTimeout(deadline); navigator.geolocation.clearWatch(watch); onPosition(null); };
-  }, [active, steps, path, onPosition, language, tamil, route.distanceKm, route.durationMinutes,stops]);
-  useEffect(() => () => window.speechSynthesis?.cancel(), [route]);
+  }, [active, steps, path, onPosition, language, tamil, route.distanceKm, route.durationMinutes,stops,speak,audio]);
+  useEffect(() => () => audio.stop(), [audio,route]);
   return <div className="voice-guidance"><label><Translated>Navigation language</Translated> <select value={language} disabled={active} onChange={e => {
       setLanguage(e.target.value);
       try { localStorage.setItem("climateguard.navigationLanguage", e.target.value); } catch { /* Session selection still applies. */ }
@@ -150,10 +147,12 @@ export default function VoiceGuidance({route, onPosition, onDeviation, onStart, 
       if (!navigator.geolocation) {
         setMessage((tamil ? "இந்த உலாவியில் GPS குரல் வழிகாட்டல் வசதி இல்லை." : "This browser does not support GPS voice guidance.")); return;
       }
-      window.speechSynthesis?.cancel();
+      audio.stop();
+      setAudioError(false);
+      if (!active) audio.prepare();
       previous.current = null;
       if (active) setMessage("");
-      else speak(tamil ? "வழிகாட்டுதல் தொடங்கியது" : "Navigation started",language);
+      else speak(tamil ? "வழிகாட்டுதல் தொடங்கியது" : "Navigation started",language,"start");
       if (!active) {
         visited.current=0;
         onStart?.();
@@ -164,7 +163,8 @@ export default function VoiceGuidance({route, onPosition, onDeviation, onStart, 
     <label><input type="checkbox" checked={automatic} onChange={e=>setAutomatic(e.target.checked)}/>
       {tamil?"வழி தவறினால் தானாக மாற்று வழி தேடு":"Automatically reroute when off course"}</label>
     <small role="status">{message || (steps?.length ? (tamil ? "திருப்பங்களுக்கான வழிகாட்டல்" : "Turn-by-turn guidance") : (tamil ? "குறிக்கப்பட்ட சாலையில் செல்லுங்கள்" : "GPS route progress · Follow the highlighted road"))}</small>
-    {voiceUnavailable && <p>{tamil ? "இந்தச் சாதனத்தில் தமிழ் குரல் கண்டறியப்படவில்லை. திரையில் வழிமுறைகளைப் பார்க்கலாம்." : "No English voice detected on this device. On-screen directions remain available."}</p>}
+    {audioError ? <p role="alert">{tamil ? "ஒலி கிடைக்கவில்லை. திரையில் வழிமுறைகளைப் பார்க்கவும்." : "Audio unavailable. Follow the on-screen directions."}</p> :
+      voiceUnavailable && <p>{tamil ? "சுருக்கமான தமிழ் ஒலி வழிகாட்டல். முழு வழிமுறைகளைத் திரையில் பார்க்கவும்." : "Using short recorded prompts. Full directions are shown on screen."}</p>}
     {steps?.length > 0 && <details><summary><Translated>Step-by-step directions (</Translated>{steps.length})</summary>
       <ol>{steps.map((step,index) => <li key={index}>{direction(step,tamil)}</li>)}</ol></details>}</div>;
 }
