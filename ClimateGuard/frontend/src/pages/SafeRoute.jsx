@@ -1185,7 +1185,9 @@ export default function SafeRoute() {
                                 </>}
                             </MapContainer>}
 
-                            {selectedRoute && !["Public transit","Street View"].includes(mapView) && !pickingStart && !pickingDestination && <p className="route-legend">Green: mapped road start · Blue: forecast checkpoints · Red: destination</p>}
+                            {selectedRoute && !["Public transit","Street View"].includes(mapView) && !pickingStart && !pickingDestination && <p className="route-legend">{language === "ta"
+                                ? "பச்சை: பாதையின் தொடக்கம் · நீலம்: வானிலை கணிப்பு இடங்கள் · சிவப்பு: சேருமிடம்"
+                                : "Green: mapped road start · Blue: forecast checkpoints · Red: destination"}</p>}
 
                         </div>
 
