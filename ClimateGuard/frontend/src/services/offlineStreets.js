@@ -1,3 +1,4 @@
+import {direction} from "./directions.js";
 import solver from "./offlineRouting.js?raw";
 import controls from "./offlineControls.txt?raw";
 import leafletCode from "leaflet/dist/leaflet.js?raw";
@@ -71,7 +72,7 @@ export async function streetMapFile(route,mode,stops=[],routes=[],language="en",
   const path=route.geometry.coordinates;
   const {streets=[],restrictions=[]}=quick?{}:await fetchStreets(path).catch(()=>({}));
   const journeys=[route,...routes.filter(r=>r.routeNumber!==route.routeNumber)].map(r=>({
-    path:r.geometry.coordinates.map(([x,y])=>[y,x]),steps:r.steps||[],number:r.routeNumber,
+    path:r.geometry.coordinates.map(([x,y])=>[y,x]),steps:(r.steps||[]).map(step=>({instruction:direction(step,language==="ta")})),number:r.routeNumber,
     km:r.distanceKm,minutes:Math.round(r.durationMinutes)
   }));
   const payload=JSON.stringify({streets,restrictions,mode,stops,journeys,language}).replaceAll("<","\\u003c");

@@ -20,6 +20,8 @@ function googleMaps() {
 }
 
 export function GooglePanel({view, path, name, route, navPosition, navigating, pin, onPin, destinationOnly}) {
+  const {language:ui}=useLanguage();
+  const isTamil=ui==="ta";
   const host = useRef(null);
   const [status,setStatus] = useState("");
   const [place,setPlace] = useState(null);
@@ -150,7 +152,7 @@ export function GooglePanel({view, path, name, route, navPosition, navigating, p
           setStatus("Looking for a public transit itinerary…");
           const {Route} = await maps.importLibrary("routes");
           const [x,y] = path[0];
-          const {routes} = await Route.computeRoutes({origin:{lat:y,lng:x},destination:{lat,lng},travelMode:"TRANSIT",fields:["path","legs"]});
+          const {routes} = await Route.computeRoutes({origin:{lat:y,lng:x},destination:{lat,lng},travelMode:"TRANSIT",language:isTamil?"ta":"en",fields:["path","legs"]});
           if (!active) return;
           const trip = routes[0];
           if (!trip) { setStatus("No scheduled transit route returned for these endpoints."); return; }
@@ -184,7 +186,7 @@ export function GooglePanel({view, path, name, route, navPosition, navigating, p
       else setStatus("Map provider unavailable. Select Road map to continue.");
     });
     return ()=>{ active=false; panorama?.setVisible(false); transitLine?.setMap(null); layer?.setMap(null); };
-  },[trafficMap,view,path,name,lat,lng,pin,route,destinationOnly]);
+  },[trafficMap,view,path,name,lat,lng,pin,route,destinationOnly,isTamil]);
   if (!key) return <p>Google Maps integration requires a configured browser API key.</p>;
   const guide = navigating && navPosition?.guidance;
   const ta = guide?.language === "ta-IN";
@@ -196,14 +198,14 @@ export function GooglePanel({view, path, name, route, navPosition, navigating, p
       </div></>}</div>{navigating && !follow && <button type="button" onClick={() => setFollow(true)}><Translated>Re-centre on my location</Translated></button>}{navPosition && <small>Blue dot and shaded circle show the device estimate (±{Math.ceil(navPosition.accuracy)} m). Green marks the route start.</small>}<p role="status"><Translated>{status}</Translated></p>{view === "Public transit" && transitSteps.length > 0 && <ol aria-label="Transit journey steps">
     {transitSteps.map((step, index) => {
       const details = step.transitDetails;
-      if (!details) return <li key={index}>{step.instructions || "Walk to the next stop"}</li>;
+      if (!details) return <li key={index}>{step.instructions || (isTamil?"அடுத்த நிறுத்தத்திற்கு நடந்து செல்லவும்":"Walk to the next stop")}</li>;
       const { transitLine, departureStop, arrivalStop, departureTime, headsign } = details;
       const departure = departureTime;
-      return <li key={index}><strong>{transitLine?.shortName || transitLine?.name || "Transit"}</strong>
-        {headsign && " toward " + headsign}
-        {departureStop?.name && " · Board at " + departureStop.name}
+      return <li key={index}><strong>{transitLine?.shortName || transitLine?.name || (isTamil?"பொதுப் போக்குவரத்து":"Transit")}</strong>
+        {headsign && (isTamil?" · "+headsign+" நோக்கி":" toward "+headsign)}
+        {departureStop?.name && (isTamil?" · ஏறும் இடம் ":" · Board at ") + departureStop.name}
         {departure && Number.isFinite(departure.getTime()) && " · " + departure.toLocaleTimeString("en-IN", {timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit"}) + " IST"}
-        {arrivalStop?.name && " · Get off at " + arrivalStop.name}</li>;
+        {arrivalStop?.name && (isTamil?" · இறங்கும் இடம் ":" · Get off at ") + arrivalStop.name}</li>;
     })}
   </ol>}{view === "Place reviews" && place && <section>
     <a href={place.googleMapsURI} target="_blank" rel="noreferrer">{place.displayName} · Google Maps</a>
