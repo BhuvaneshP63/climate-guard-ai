@@ -1238,6 +1238,13 @@ export default function SafeRoute() {
 
                         <section className="pandemic-status" aria-label="Pandemic conditions">
                             <h3><Translated>Public-health alerts</Translated></h3>
+                            {selectedRoute.districtsCrossed?.length > 0 && <p>
+                                <strong>{language === "ta" ? "வழியில் உள்ள மாவட்டங்கள்" : "Districts along this route"}</strong>
+                                {" · "}{selectedRoute.districtsCrossed.join(", ")}
+                            </p>}
+                            <p>{language === "ta"
+                                ? "மாவட்ட எல்லைகள் தோராயமானவை. உள்ளூர் சுகாதார அறிவிப்புகளும் சாலை மூடல் தகவல்களும் முழுமையாகக் கிடைக்காமல் இருக்கலாம்."
+                                : "District boundaries are approximate. Local health orders and road closures may be missing."}</p>
                             <p><strong><Translated>{selectedRoute.healthAlerts?.some(a => a.kind !== "historical")
                                 ? "Matching public-health notice on this journey"
                                 : routeData.liveHealth?.status === "checked" ? "No matching current advisory in the checked records"

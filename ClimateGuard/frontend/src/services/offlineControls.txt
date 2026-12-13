@@ -3,6 +3,7 @@ const el=id=>document.getElementById(id);
 const d=JSON.parse(el("data").textContent);
 const tr=(en,ta)=>d.language==="ta"?ta:en;
 document.documentElement.lang=d.language;
+if(d.osmBase) el("snapshot").textContent=tr("Street data as of ","சாலைத் தரவு தேதி ")+d.osmBase.slice(0,10);
 document.title=el("heading").textContent=tr("Saved journey","சேமித்த பயணம்");
 const map=L.map("map",{preferCanvas:true,maxZoom:20,minZoom:3});
 map.attributionControl.addAttribution("© OpenStreetMap contributors · openstreetmap.org/copyright");
@@ -72,6 +73,7 @@ el("import").onchange=async event=>{
       tags:Object.fromEntries([...rel.querySelectorAll("tag")].map(t=>[t.getAttribute("k"),t.getAttribute("v")])),
       members:[...rel.querySelectorAll("member")].map(m=>({type:m.getAttribute("type"),ref:m.getAttribute("ref"),role:m.getAttribute("role")}))
     })).filter(r=>r.tags.type==="restriction");
+    el("snapshot").textContent="";
     d.streets=roads;
     restore();
     showStreets();

@@ -13,6 +13,7 @@ import requests
 from dashboard import dashboard, geocode_location
 from live_health import refresh as refresh_live_health
 from health_alerts import route_notices, read_snapshot
+from districts import crossed
 from places import place_directory
 from community import community
 
@@ -433,6 +434,7 @@ def score_routes(start, destination, mode, data):
     live = refresh_live_health()
     snapshot = {**snapshot, "notices": snapshot["notices"] + live["notices"]}
     for result, road in zip(results, routes):
+        result["districtsCrossed"] = sorted(name.title() for name in crossed(road["geometry"]["coordinates"]))
         matched = route_notices(road["geometry"]["coordinates"], (start, destination), snapshot=snapshot)
         result["healthAlerts"] = [a for a in matched if a["kind"] not in ("flood","road")]
         result["roadNotices"] = [a for a in matched if a["kind"] == "road"]

@@ -1,31 +1,30 @@
-// Reduce vertices for the street request only. Keep the original route in the download.
-function simplify(path) {
-  const last = path.length - 1;
-  const keep = new Set([0,last]);
-  const pending = [[0,last]];
-  while (pending.length) {
-    const [a,b] = pending.pop();
-    const [x,y] = path[a];
-    const dx = path[b][0]-x, dy = path[b][1]-y;
-    let max = 0.0004, pivot = -1; // less than 50 m within Tamil Nadu
-    for(let i=a+1;i<b;i++) {
-      const u=path[i][0]-x, v=path[i][1]-y;
-      const t=Math.min(1,Math.max(0,(u*dx+v*dy)/(dx*dx+dy*dy||1)));
-      const distance=Math.hypot(u-t*dx,v-t*dy);
-      if(distance>max) {max=distance; pivot=i;}
-    }
-    if(pivot>=0) {
-      keep.add(pivot);
-      pending.push([a,pivot],[pivot,b]);
-    }
+// Round outwards to a grid and request the surrounding streets, never exact pins.
+export function streetQuery(path) {
+  let south=90, north=-90, west=180, east=-180;
+  for (const [lon,lat] of path) {
+    south=Math.min(south,lat); north=Math.max(north,lat);
+    west=Math.min(west,lon); east=Math.max(east,lon);
   }
-  return path.filter((_,i)=>keep.has(i));
+  const down=v=>Math.floor((v-.002)*200)/200;
+  const up=v=>Math.ceil((v+.002)*200)/200;
+  const box=[down(south),down(west),up(north),up(east)].map(v=>v.toFixed(3));
+  return "[out:json][timeout:35];way[highway]("+box.join(",")+");out body geom;rel(bw)[type=restriction];out body;";
 }
 
-export function streetQuery(path,[s,w,n,e]) {
-  if ((n-s+.008)*(e-w+.008)<=.001) {
-    return "[out:json][timeout:20];way[highway]("+[s-.004,w-.004,n+.004,e+.004].join(",")+");out body geom;rel(bw)[type=restriction];out body;";
+export function parseStreets(data) {
+  if (data?.remark || data?.error || !Array.isArray(data?.elements))
+    throw Error("Incomplete street response");
+  const streets = [], restrictions = [];
+  for (const way of data.elements) {
+    if (way.type === "relation" && way.tags?.type === "restriction" && Array.isArray(way.members))
+      restrictions.push(way);
+    if (way.type !== "way" || !way.tags?.highway) continue;
+    if (!Array.isArray(way.geometry) || way.geometry.length < 2 ||
+        way.nodes?.length !== way.geometry.length ||
+        way.geometry.some(p => !Number.isFinite(p?.lat) || !Number.isFinite(p?.lon)))
+      throw Error("Incomplete street geometry");
+    streets.push([way.tags.name || way.tags["name:ta"] || "",way.geometry.map(p=>[p.lat,p.lon]),way.nodes,way.tags,way.id]);
   }
-  const points=simplify(path).map(([lng,lat])=>lat.toFixed(5)+","+lng.toFixed(5));
-  return "[out:json][timeout:50];way[highway](around:150,"+points.join(",")+");out body geom;rel(bw)[type=restriction];out body;";
+  if (!streets.length || streets.length > 35000) throw Error("Street coverage unavailable for this route.");
+  return {streets,restrictions};
 }
