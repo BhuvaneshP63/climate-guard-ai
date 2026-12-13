@@ -169,8 +169,9 @@ export function Reports(){
     return ()=>{active=false;};
   },[]);
   return <section className="cg-tools"><h1>{t("Community road reports","மக்களின் சாலை அறிக்கைகள்")}</h1>
-    <p>{t("Unofficial reports expire after six hours. They never change official warnings or routing. Do not include personal information.","மக்கள் அறிக்கைகள் ஆறு மணி நேரத்தில் காலாவதியாகும். இவை அதிகாரப்பூர்வ அறிவிப்புகளையோ பயண வழிகளையோ மாற்றாது. தனிப்பட்ட தகவல்களைப் பதிவு செய்யாதீர்கள்.")}</p>
+    <p>{t("Unofficial reports last up to six hours and may disappear when the server redeploys. They never change official warnings or routing. Do not include personal information.","மக்கள் அறிக்கைகள் ஆறு மணி நேரத்தில் காலாவதியாகும். இவை அதிகாரப்பூர்வ அறிவிப்புகளையோ பயண வழிகளையோ மாற்றாது. தனிப்பட்ட தகவல்களைப் பதிவு செய்யாதீர்கள்.")}</p>
     <DistrictStatus/>
+    <small lang="ta">{t("", "சேவையகம் மீண்டும் நிறுவப்பட்டால் சமூகப் பதிவுகள் முன்கூட்டியே நீங்கலாம்.")}</small>
     <form onSubmit={async e=>{
       e.preventDefault(); const form=e.currentTarget;
       try{await api("/reports","POST",Object.fromEntries(new FormData(form)));form.reset();setMessage(t("Submitted for review.","மதிப்பாய்வுக்கு அனுப்பப்பட்டது."));}

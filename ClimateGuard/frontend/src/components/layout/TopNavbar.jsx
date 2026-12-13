@@ -7,7 +7,7 @@ import {
 
   MapPin,
   ChevronDown,
-  Menu,
+  Menu, Languages,
 } from 'lucide-react'
 
 function TopNavbar({ onMenuClick }) {
@@ -21,7 +21,7 @@ function TopNavbar({ onMenuClick }) {
   return (
     <header className="top-navbar">
       <div className="navbar-left">
-        <button className="mobile-menu-btn" type="button" aria-label="Open navigation" onClick={onMenuClick}>
+        <button className="mobile-menu-btn" type="button" aria-label={t("Open navigation")} onClick={onMenuClick}>
           <Menu size={21} />
         </button>
 
@@ -32,13 +32,13 @@ function TopNavbar({ onMenuClick }) {
           aria-label={'Change current location: ' + (location?.name || t("Choose location"))} onClick={() => setOpen(!open)}>
           <MapPin size={17} />
           <div>
-            <span>{Number.isFinite(location?.accuracy) ? "Device estimate · ±" + Math.ceil(location?.accuracy) + " m" : t("Selected location")}</span>
+            <span>{Number.isFinite(location?.accuracy) ? t("Device estimate · ±") + Math.ceil(location?.accuracy) + " m" : t("Selected location")}</span>
             <strong>{(location?.name || t("Choose location"))}</strong>
           </div>
           <ChevronDown size={15} />
         </button>
-        {open && <div className="header-place-panel" aria-label="Choose current location">
-          <RoutePlaceInput label="Search for your village or town" value={query}
+        {open && <div className="header-place-panel" aria-label={t("Choose current location")}>
+          <RoutePlaceInput label={t("Search for your village or town")} value={query}
             onChange={(name, place) => { setQuery(name); if (place) select(place) }} />
           <DeviceLocation onSelect={select} />
           {location && <button type="button" className="pin-start" onClick={() => select(null)}>{t("Clear location")}</button>}
@@ -46,7 +46,7 @@ function TopNavbar({ onMenuClick }) {
         </div>
       </div>
 
-    <select aria-label="Interface language" value={language} onChange={e=>setLanguage(e.target.value)}><option value="en">English</option><option value="ta">தமிழ்</option></select></header>
+    <label className="cg-language"><Languages size={17} aria-hidden="true"/><select aria-label="Interface language" value={language} onChange={e=>setLanguage(e.target.value)}><option value="en">English</option><option value="ta">தமிழ்</option></select><ChevronDown size={15} aria-hidden="true"/></label></header>
   )
 }
 
