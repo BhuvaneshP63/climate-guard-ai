@@ -5,6 +5,7 @@ import leafletCss from "leaflet/dist/leaflet.css?raw";
 import {streetQuery} from "./streetQuery.js";
 
 async function fetchStreets(path) {
+  const deadline=Date.now()+60000;
   const segments=[];
   let chunk=[],length=0;
   for(const p of path){
@@ -16,11 +17,11 @@ async function fetchStreets(path) {
     }
   }
   if(chunk.length>1) segments.push(chunk);
-  if(segments.length<2) return fetchSegment(path);
+  if(segments.length<2) return fetchSegment(path,deadline);
   if(segments.length>18) throw Error("Split your journey into shorter trips.");
   const roads=new Map(),rules=new Map();
   for(const section of segments){
-    const {streets,restrictions}=await fetchSegment(section);
+    const {streets,restrictions}=await fetchSegment(section,deadline);
     for(const way of streets) roads.set(way[4],way);
     for(const rule of restrictions) rules.set(rule.id,rule);
     if(roads.size>35000) throw Error("Street extract too large.");
@@ -28,7 +29,12 @@ async function fetchStreets(path) {
   return {streets:[...roads.values()],restrictions:[...rules.values()]};
 }
 
-async function fetchSegment(path) {
+async function fetchSegment(path,deadline) {
+  function limit(ms) {
+    const remaining=deadline-Date.now();
+    if(remaining<=0) throw Error("Street download timed out.");
+    return AbortSignal.timeout(Math.min(ms,remaining));
+  }
   const bounds = path.reduce(([s,w,n,e],[x,y])=>[Math.min(s,y),Math.min(w,x),Math.max(n,y),Math.max(e,x)],
     [90,180,-90,-180]);
   const [s,w,n,e]=bounds;
@@ -38,8 +44,8 @@ async function fetchSegment(path) {
     const endpoint = "https://overpass-api.de/api/interpreter";
     const body = new URLSearchParams({data:query});
     const response = body.toString().length > 7000
-      ? await fetch(endpoint,{method:"POST",body,signal:AbortSignal.timeout(55000)})
-      : await fetch(endpoint+"?"+body,{signal:AbortSignal.timeout(query.includes("around:")?55000:23000)});
+      ? await fetch(endpoint,{method:"POST",body,signal:limit(55000)})
+      : await fetch(endpoint+"?"+body,{signal:limit(query.includes("around:")?55000:23000)});
     if (!response.ok) throw Error();
     const data = await response.json();
     if (data.remark) throw Error();
@@ -49,7 +55,7 @@ async function fetchSegment(path) {
     // Limit the raw OSM extract to a small area to keep downloads manageable.
     if ((n-s+.008)*(e-w+.008) > .001) throw Error("Street service is busy. Try again or download the route outline.");
     const params = new URLSearchParams({bbox:[w-.004,s-.004,e+.004,n+.004].join(",")});
-    const response = await fetch("https://api.openstreetmap.org/api/0.6/map.json?"+params,{signal:AbortSignal.timeout(30000)});
+    const response = await fetch("https://api.openstreetmap.org/api/0.6/map.json?"+params,{signal:limit(30000)});
     if (!response.ok) throw Error("Street download unavailable. Try again later.");
     const {elements} = await response.json();
     relations=elements;
